@@ -42,7 +42,7 @@ local servers = {
     "cssls",
     "ts_ls",
     "intelephense",
-    "emmet_ls",
+    "emmet_language_server",
     "clangd",
     "gopls",
     "omnisharp",
@@ -111,8 +111,8 @@ vim.lsp.config("omnisharp", {
     single_file_support = true,
 })
 
--- ── emmet_ls: extend coverage beyond the default (HTML/CSS/JSX/Vue/Svelte) ──
-vim.lsp.config("emmet_ls", {
+-- ── emmet_language_server: extend coverage beyond the default ──
+vim.lsp.config("emmet_language_server", {
     filetypes = {
         -- Already provided by nvim-lspconfig defaults:
         "html",
@@ -138,6 +138,33 @@ vim.lsp.config("emmet_ls", {
         "slim",
     },
 })
+
+-- ── arduino_language_server: .ino sketches ─────────────────────
+-- arduino-cli and clangd must be in PATH. Set vim.g.arduino_fqbn
+-- (for example "arduino:avr:uno") before this module loads to pin a board;
+-- without it the server keeps its own board selection.
+local arduino_cmd = { "arduino-language-server", "-clangd", "clangd" }
+if type(vim.g.arduino_fqbn) == "string" and vim.g.arduino_fqbn ~= "" then
+    vim.list_extend(arduino_cmd, { "-fqbn", vim.g.arduino_fqbn })
+end
+vim.lsp.config("arduino_language_server", {
+    cmd = arduino_cmd,
+    filetypes = { "arduino" },
+    root_dir = function(bufnr, on_dir)
+        local fname = vim.api.nvim_buf_get_name(bufnr)
+        local root = vim.fs.root(fname, { "sketch.yaml", "arduino-cli.yaml", ".git" })
+        on_dir(root or vim.fn.fnamemodify(fname, ":h"))
+    end,
+})
+-- Same rule as the other SDK-dependent clients: skip the client instead of
+-- reporting a broken one when its toolchain is absent.
+if
+    vim.fn.executable "arduino-language-server" == 1
+    and vim.fn.executable "arduino-cli" == 1
+    and vim.fn.executable "clangd" == 1
+then
+    table.insert(servers, "arduino_language_server")
+end
 
 -- ── sqls: multi-engine LSP (MySQL, PostgreSQL, SQLite3, MSSQL, H2, Vertica) ──
 vim.lsp.config("sqls", {

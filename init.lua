@@ -50,6 +50,9 @@ require("lazy").setup({
         import = "nvchad.plugins",
         priority = 1000,
     },
+    -- NvChad ships nvzone/minty only for the Huefy/Shades color tools.
+    -- This config does not use them, so the plugin is not installed/loaded.
+    { "nvzone/minty", enabled = false },
     { import = "plugins" },
 }, {
     defaults = { lazy = true },

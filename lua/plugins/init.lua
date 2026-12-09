@@ -16,7 +16,10 @@ local plugins = {
                 opts = {},
             },
         },
-        event = "InsertEnter",
+        -- CmdlineEnter is required for command completion in a buffer where
+        -- insert mode was never entered (the dashboard, an empty file), e.g.
+        -- typing `:Lazy` right after startup.
+        event = { "InsertEnter", "CmdlineEnter" },
         opts = require "configs.blink",
         opts_extend = { "sources.default" },
     },
@@ -305,11 +308,15 @@ local plugins = {
                 "graphql",
                 "hls",
                 "harper_ls",
+                "emmet_language_server",
+                "arduino_language_server",
             },
             automatic_installation = false,
             automatic_enable = {
-                -- rustaceanvim and flutter-tools own these two clients.
-                exclude = { "jdtls", "rust_analyzer", "dartls" },
+                -- rustaceanvim and flutter-tools own these two clients; Arduino
+                -- is enabled in lspconfig only when its CLI is present. The old
+                -- emmet_ls package may still exist in Mason after the switch.
+                exclude = { "jdtls", "rust_analyzer", "dartls", "arduino_language_server", "emmet_ls" },
             },
         },
     },
@@ -360,6 +367,7 @@ local plugins = {
                     "php",
                     "c",
                     "cpp",
+                    "arduino",
                     "rust",
                     "go",
                     "c_sharp",
@@ -482,11 +490,6 @@ local plugins = {
         config = function()
             require("harpoon"):setup()
         end,
-    },
-
-    {
-        "aca/emmet-ls",
-        ft = { "html", "css", "javascript", "typescript", "php" },
     },
 
     {

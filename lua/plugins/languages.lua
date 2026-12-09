@@ -28,4 +28,42 @@ return {
             end
         end,
     },
+
+    -- ── EMBEDDED / ELECTRONICS: PlatformIO (Arduino, ESP32, STM32) ──
+    -- Builds, uploads and the serial monitor for PlatformIO projects. The
+    -- official arduino-language-server handles plain .ino sketches through
+    -- configs/lspconfig.lua; this plugin adds the project workflow.
+    {
+        "anurag3301/nvim-platformio.lua",
+        -- PlatformIO is a separate CLI; without it the commands would only
+        -- fail with "Platformio not found". bootstrap.sh installs it via pipx.
+        enabled = function()
+            return vim.fn.executable "pio" == 1
+        end,
+        cmd = {
+            "Pioinit",
+            "PioLSP",
+            "Piorun",
+            "Piocmdh",
+            "Piocmdf",
+            "Piolib",
+            "Piomon",
+            "Piolsserial",
+            "Piodebug",
+            "PioTermList",
+        },
+        dependencies = {
+            { "akinsho/toggleterm.nvim", opts = {} },
+            "nvim-lua/plenary.nvim",
+            "nvim-telescope/telescope.nvim",
+        },
+        config = function()
+            vim.g.pioConfig = {
+                lsp = "clangd",
+                clangd_source = "compiledb",
+                picker_backend = "telescope",
+            }
+            require("platformio").setup(vim.g.pioConfig)
+        end,
+    },
 }

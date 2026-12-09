@@ -77,7 +77,8 @@ NvChad v2.5 · lazy.nvim · Neovim 0.12+ · Arch Linux
 | Search | `ripgrep`, `fd` |
 | Runtime | `nodejs` (markdownlint, prettier), `jq` (Hurl), `tree-sitter-cli` |
 | Language SDKs | Go, Rust, Zig, Elixir (`mix`), GHC/Cabal (Haskell), `libxml2` (xmllint) |
-| Tests | `cargo-nextest`, pytest, Go, Vitest, JUnit 5, PHPUnit, RSpec and Flutter SDKs |
+| Testing | `cargo-nextest` for Rust tests through rustaceanvim |
+| Embedded | `arduino-cli`, `clangd`; PlatformIO Core (`pipx install platformio`) for ESP32/STM32/AVR projects |
 
 ```bash
 sudo pacman -Syu --needed git base-devel ripgrep fd nodejs tree-sitter-cli cargo
@@ -95,7 +96,16 @@ git clone https://github.com/grubberdubber/nvim-config.git ~/.config/nvim
 The first run takes 10–20 minutes: Mason installs the language servers and
 Tree-sitter compiles the parsers. The script runs a full `pacman -Syu` first,
 restores plugin revisions from `lazy-lock.json`, builds avante.nvim and reports
-anything it could not install.
+anything it could not install. It also installs `arduino-cli` and PlatformIO
+Core (`pipx`).
+
+For Arduino sketches, initialize the CLI once and install the board core you
+use; the language server reads that configuration on startup:
+
+```bash
+arduino-cli config init
+arduino-cli core install arduino:avr
+```
 
 Verify the installation:
 
@@ -122,7 +132,8 @@ nvim --headless "+checkhealth" +qa
 | **HTTP** | Hurl for executable requests and assertions in `.hurl` files |
 | **Markdown** | render-markdown.nvim, Markdown preview with Mermaid/KaTeX, Marksman, Prettier, markdownlint-cli2 and Harper |
 | **Git** | Gitsigns, Diffview and Lazygit |
-| **Testing** | Neotest with pytest, Go, cargo-nextest, Vitest, JUnit 5, PHPUnit, RSpec and Flutter adapters |
+| **Testing** | Rust tests, runnables and debuggables through rustaceanvim and `cargo-nextest` |
+| **Embedded** | Arduino CLI + official `arduino-language-server` for `.ino` sketches; PlatformIO for ESP32/STM32/AVR builds, uploads and serial monitor |
 | **UI** | Breadcrumb winbar, single statusline, bottom search/selection HUD, Trouble, Aerial, Zen mode and custom themes |
 
 ### Completion and AI
@@ -187,6 +198,7 @@ restored after `:` commands, `:w` or `:Lazy`.
 | Data | SQL (MySQL, MariaDB, PostgreSQL, SQLite, MSSQL), JSON, YAML, TOML, XML, CSV |
 | Documents | Markdown, LaTeX |
 | Other | Elixir, Haskell, Nim, Scala |
+| Embedded | Arduino sketches (`.ino`) and PlatformIO projects (Arduino, ESP32, STM32) |
 
 Servers that require an external SDK (Zig, Haskell, Elixir, Swift, Flutter) are
 enabled only when the executable exists, so Neovim skips them cleanly instead of
@@ -219,7 +231,7 @@ Flutter/Dart uses flutter-tools.nvim when the SDK is in `PATH`.
 
 Each file under `lua/plugins/` is a lazy.nvim import; `init.lua` holds the core
 editor specs and `ai.lua`, `api.lua`, `extras.lua`, `languages.lua`,
-`markdown.lua`, `testing.lua` and `development.lua` keep the rest focused.
+`markdown.lua` and `development.lua` keep the rest focused.
 
 ## Key bindings
 
@@ -277,10 +289,8 @@ fuzzy-searches it with Telescope, and `<leader>ch` opens NvChad's cheatsheet.
 | `Shift+F5` | Stop |
 | `<leader>B` | Conditional breakpoint |
 | `<leader>du` | Toggle debugger UI |
-| `<leader>Tt` / `<leader>Tf` | Run the nearest test / the current file |
-| `<leader>Tl` / `<leader>Td` | Re-run the last test / debug the nearest test |
-| `<leader>Ts` / `<leader>To` | Toggle the test summary / open the output |
-| `<leader>Tx` | Stop the current test run |
+| `<leader>Tt` / `<leader>Tl` | Rust: run the test under the cursor / rerun the last test |
+| `<leader>Td` / `<leader>Tr` | Rust: debug the target under the cursor / run a target |
 
 ## Themes
 
@@ -309,8 +319,8 @@ headless startup: ~53–56 ms (median of 5 runs)
 ```
 
 Treesitter highlighting and Aerial stay eager because they must be ready for
-any buffer; everything else (telescope, blink, LSP, DAP, Neotest, Avante and the
-language extras) loads on its first event, command or key. Mason binaries are
+any buffer; everything else (telescope, blink, LSP, DAP, rustaceanvim, Avante and
+the language extras) loads on its first event, command or key. Mason binaries are
 checked for the executable bit without spawning `chmod` unless something is
 actually broken, and the dashboard is drawn by the in-repo renderer before any
 language tooling starts.

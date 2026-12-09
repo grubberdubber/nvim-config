@@ -5,6 +5,8 @@
 set -euo pipefail
 
 NVIM_DIR="$HOME/.config/nvim"
+# pipx installs PlatformIO here; make it visible for the checks in this run.
+export PATH="$HOME/.local/bin:$PATH"
 FULL=0
 
 for arg in "$@"; do
@@ -41,8 +43,8 @@ command -v pacman >/dev/null || {
 # Siempre -Syu: en Arch no se instalan paquetes sueltos sobre un sistema desactualizado.
 CORE=(
     neovim git base-devel curl wget unzip tar gzip
-    ripgrep fd nodejs npm python python-pip
-    tree-sitter-cli go ruby
+    ripgrep fd nodejs npm python python-pip python-pipx
+    arduino-cli tree-sitter-cli go ruby
     xclip wl-clipboard
     ttf-jetbrains-mono-nerd
     firefox
@@ -74,6 +76,12 @@ else
     log "Instalando plugins (no hay lazy-lock.json)"
     nvim --headless "+Lazy! sync" +qa
 fi
+# PlatformIO Core lives in an isolated pipx environment, not in pacman.
+if ! command -v pio >/dev/null; then
+    log "Instalando PlatformIO Core (pipx)"
+    pipx install platformio >/dev/null || warn "PlatformIO no se instaló; ejecuta: pipx install platformio"
+fi
+
 log "Compilando avante.nvim (puede tardar varios minutos)"
 nvim --headless "+Lazy! build avante.nvim" +qa ||
     warn "avante no compiló; abre nvim y ejecuta :Lazy build avante.nvim"
@@ -91,7 +99,8 @@ trap 'rm -f "$MASON_LUA"' EXIT
 cat >"$MASON_LUA" <<'LUA'
 local packages = {
   -- LSP
-  "asm-lsp", "bash-language-server", "clangd", "css-lsp", "emmet-ls", "gopls",
+  "asm-lsp", "bash-language-server", "clangd", "css-lsp", "emmet-language-server", "gopls",
+  "arduino-language-server",
   "html-lsp", "intelephense", "jdtls", "kotlin-language-server",
   "lua-language-server", "marksman", "nimlangserver", "omnisharp",
   "powershell-editor-services", "pyright", "rust-analyzer", "solargraph",
@@ -162,7 +171,7 @@ nvim --headless "+luafile $MASON_LUA" || warn "Algunas herramientas de Mason no 
 log "Verificación"
 MASON_BIN="$HOME/.local/share/nvim/mason/bin"
 ok=1
-for c in nvim git node npm rg fd tree-sitter; do
+for c in nvim git node npm rg fd tree-sitter arduino-cli pio; do
     if command -v "$c" >/dev/null; then echo "  ✓ $c"; else
         echo "  ✗ $c (falta)"
         ok=0
