@@ -548,7 +548,16 @@ local plugins = {
     {
         "numToStr/Comment.nvim",
         event = { "BufReadPre", "BufNewFile" },
-        opts = {},
+        dependencies = {
+            { "JoosepAlviste/nvim-ts-context-commentstring", opts = { enable_autocmd = false } },
+        },
+        opts = function()
+            -- The context-aware commentstring is computed per cursor position,
+            -- so JSX/TSX inside HTML and similar nested languages comment well.
+            return {
+                pre_hook = require("ts_context_commentstring.integrations.comment_nvim").create_pre_hook(),
+            }
+        end,
     },
 
     {

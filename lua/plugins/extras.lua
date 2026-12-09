@@ -30,6 +30,19 @@ return {
         "sindrets/diffview.nvim",
         cmd = { "DiffviewOpen", "DiffviewClose", "DiffviewFileHistory" },
     },
+    {
+        "stevearc/overseer.nvim",
+        cmd = {
+            "OverseerRun",
+            "OverseerToggle",
+            "OverseerTaskAction",
+            "OverseerBuild",
+            "OverseerQuickAction",
+            "OverseerOpen",
+        },
+        dependencies = { "nvim-lua/plenary.nvim" },
+        opts = {},
+    },
     -- LSP progress in a small corner window. It only loads when an LSP
     -- attaches, so it costs nothing in plain text buffers.
     {

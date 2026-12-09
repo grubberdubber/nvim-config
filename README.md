@@ -120,7 +120,8 @@ nvim --headless "+checkhealth" +qa
 
 | Area | Tools and behavior |
 | --- | --- |
-| **Editing** | Treesitter highlighting, text objects, nvim-ufo folding, sticky context, surround, autotag, multicursor, commenting, refactoring and treesj |
+| **Editing** | Treesitter highlighting, text objects, nvim-ufo folding, sticky context, surround, autotag, multicursor, context-aware comments, refactoring and treesj |
+| **Tasks** | Overseer for running build/test tasks and inspecting their output |
 | **Navigation** | Telescope with `fzf-native`, Oil, Harpoon, nvim-tree, grug-far, project-wide TODO search and Telescope undo history |
 | **Completion** | blink.cmp (LSP, path, snippets, buffer) plus custom CSS-selector, HTML-value, Dadbod, SQL-admin and emoji sources |
 | **AI** | Minuet inline suggestions on demand through NVIDIA NIM; Avante for agentic edits with NVIDIA NIM or OpenRouter |
