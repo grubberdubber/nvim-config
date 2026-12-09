@@ -78,7 +78,7 @@ NvChad v2.5 · lazy.nvim · Neovim 0.12+ · Arch Linux
 | Runtime | `nodejs` (markdownlint, prettier), `jq` (Hurl), `tree-sitter-cli` |
 | Language SDKs | Go, Rust, Zig, Elixir (`mix`), GHC/Cabal (Haskell), `libxml2` (xmllint) |
 | Testing | `cargo-nextest` for Rust tests through rustaceanvim |
-| Embedded | `arduino-cli`, `clangd`; PlatformIO Core (`pipx install platformio`) for ESP32/STM32/AVR projects |
+| Embedded | `arduino-cli`, `clangd`; PlatformIO Core optional for ESP32/STM32 projects |
 
 ```bash
 sudo pacman -Syu --needed git base-devel ripgrep fd nodejs tree-sitter-cli cargo
@@ -107,6 +107,11 @@ arduino-cli config init
 arduino-cli core install arduino:avr
 ```
 
+Inside a sketch, use `:ArduinoChooseBoard`, `:ArduinoChoosePort`,
+`:ArduinoVerify`, `:ArduinoUpload` and `:ArduinoSerial` (or
+`:ArduinoUploadAndSerial`). PlatformIO projects need no wrapper: generate
+`compile_commands.json` with `pio run -t compiledb` and clangd will use it.
+
 Verify the installation:
 
 ```bash
@@ -134,7 +139,7 @@ nvim --headless "+checkhealth" +qa
 | **Markdown** | render-markdown.nvim, Markdown preview with Mermaid/KaTeX, Marksman, Prettier, markdownlint-cli2 and Harper |
 | **Git** | Gitsigns, Diffview and Lazygit |
 | **Testing** | Rust tests, runnables and debuggables through rustaceanvim and `cargo-nextest` |
-| **Embedded** | Arduino CLI + official `arduino-language-server` for `.ino` sketches; PlatformIO for ESP32/STM32/AVR builds, uploads and serial monitor |
+| **Embedded** | `vim-arduino` for build, upload and serial monitor; official `arduino-language-server` for `.ino` completion and diagnostics |
 | **UI** | Breadcrumb winbar, single statusline, bottom search/selection HUD, Trouble, Aerial, Zen mode and custom themes |
 
 ### Completion and AI
