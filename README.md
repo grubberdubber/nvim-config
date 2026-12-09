@@ -316,12 +316,13 @@ WCAG ratios of the loaded highlights without changing any color.
 Measured on this machine (Neovim 0.12.6, Arch Linux, warm cache):
 
 ```text
-headless startup: ~53–56 ms (median of 5 runs)
+headless startup: ~28–31 ms (median of 7 runs)
 ```
 
-Treesitter highlighting and Aerial stay eager because they must be ready for
-any buffer; everything else (telescope, blink, LSP, DAP, rustaceanvim, Avante and
-the language extras) loads on its first event, command or key. Mason binaries are
+Treesitter, Aerial and Harpoon load on demand: parsers with the first buffer,
+the outline through `:Aerial*` or `<leader>o`, and Harpoon on its first key.
+Everything else (telescope, blink, LSP, DAP, rustaceanvim, Avante and the
+language extras) loads on its first event, command or key. Mason binaries are
 checked for the executable bit without spawning `chmod` unless something is
 actually broken, and the dashboard is drawn by the in-repo renderer before any
 language tooling starts.

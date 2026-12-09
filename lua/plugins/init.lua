@@ -41,7 +41,6 @@ local plugins = {
     },
     {
         "windwp/nvim-ts-autotag",
-        event = { "BufReadPre", "BufNewFile" },
         ft = { "html", "xml", "javascript", "typescript", "javascriptreact", "typescriptreact", "php", "vue", "svelte" },
         opts = {},
     },
@@ -350,7 +349,12 @@ local plugins = {
         "nvim-treesitter/nvim-treesitter",
         branch = "master",
         build = ":TSUpdate",
-        lazy = false,
+        -- Load on the first real buffer; FileType covers unnamed buffers and
+        -- dashboard/UI buffers are skipped (they have a non-empty buftype).
+        event = { "BufReadPre", "BufNewFile", "FileType" },
+        cond = function()
+            return vim.bo.buftype == "" and vim.bo.filetype ~= "dashboard"
+        end,
         dependencies = {
             "nvim-treesitter/nvim-treesitter-textobjects",
         },
@@ -921,7 +925,17 @@ local plugins = {
     -- ── 10. SQL STAFF & NAVEGADOR DE ESTRUCTURAS ───────────────────
     {
         "stevearc/aerial.nvim",
-        lazy = false,
+        -- The outline is opt-in: load on :Aerial* or on the lazy require from
+        -- <leader>o, instead of paying for it on every startup.
+        cmd = {
+            "AerialToggle",
+            "AerialOpen",
+            "AerialClose",
+            "AerialPrev",
+            "AerialNext",
+            "AerialNavToggle",
+            "AerialInfo",
+        },
         dependencies = {
             "nvim-treesitter/nvim-treesitter",
             "nvim-tree/nvim-web-devicons",

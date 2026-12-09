@@ -3,6 +3,10 @@
 local H = dofile "tests/helpers.lua"
 local tags = require "configs.tag_errors"
 
+-- Tree-sitter now loads with the first buffer; this suite queries parsers
+-- directly, before any buffer event can trigger that lazy load.
+require("lazy").load { plugins = { "nvim-treesitter" } }
+
 -- The decoration provider reuses the highlighter tree, so a test buffer has to
 -- be parsed explicitly before collecting the ranges.
 local function marks(ft, text)

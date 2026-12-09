@@ -158,24 +158,25 @@ end, { desc = "Debug: Python test class" })
 map("n", "-", "<CMD>Oil<CR>", { desc = "Files: open parent directory (Oil)" })
 
 -- ── HARPOON ──────────────────────────────────────────────────────
-local harpoon = require "harpoon"
+-- Require inside each action (not at module load) so Harpoon stays lazy.
 map("n", "<leader>ha", function()
-    harpoon:list():add()
+    require("harpoon"):list():add()
 end, { desc = "Harpoon: pin current file" })
 map("n", "<leader>hm", function()
+    local harpoon = require "harpoon"
     harpoon.ui:toggle_quick_menu(harpoon:list())
 end, { desc = "Harpoon: quick menu" })
 map("n", "<leader>1", function()
-    harpoon:list():select(1)
+    require("harpoon"):list():select(1)
 end, { desc = "Harpoon: jump to file 1" })
 map("n", "<leader>2", function()
-    harpoon:list():select(2)
+    require("harpoon"):list():select(2)
 end, { desc = "Harpoon: jump to file 2" })
 map("n", "<leader>3", function()
-    harpoon:list():select(3)
+    require("harpoon"):list():select(3)
 end, { desc = "Harpoon: jump to file 3" })
 map("n", "<leader>4", function()
-    harpoon:list():select(4)
+    require("harpoon"):list():select(4)
 end, { desc = "Harpoon: jump to file 4" })
 
 -- ── TODO COMMENTS ────────────────────────────────────────────────
