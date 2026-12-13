@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Runs the same gates as .github/workflows/ci.yml, before the commit exists.
+# Usage: git commit          (automatic once core.hooksPath = .githooks)
+#        SKIP_TESTS=1 git commit   (formatting only, for docs-only commits)
+set -euo pipefail
+
+cd "$(git rev-parse --show-toplevel)"
+
+if ! command -v stylua >/dev/null 2>&1; then
+    echo "pre-commit: stylua is not installed (sudo pacman -S --needed stylua)" >&2
+    exit 1
+fi
+stylua --check init.lua lua tests
+
+if [ "${SKIP_TESTS:-0}" = "1" ]; then
+    echo "pre-commit: tests skipped (SKIP_TESTS=1)"
+    exit 0
+fi
+
+for spec in tests/*_spec.lua; do
+    if ! out=$(nvim --headless -u init.lua -c "luafile $spec" -c "qa!" 2>&1); then
+        echo "$out" >&2
+        echo "pre-commit: $spec failed" >&2
+        exit 1
+    fi
+    if ! grep -q "0 failure(s)" <<<"$out"; then
+        echo "$out" >&2
+        echo "pre-commit: $spec reported failures" >&2
+        exit 1
+    fi
+done
+
+echo "pre-commit: formatting and $(ls tests/*_spec.lua | wc -l) specs passed"

@@ -346,7 +346,7 @@ sort -k2 -rn /tmp/startup.log | head -20
 
 ## Validation
 
-The repository ships six headless suites plus a Lua syntax and formatting
+The repository ships thirteen headless suites plus a Lua syntax and formatting
 check, all run in CI:
 
 ```bash
@@ -359,14 +359,28 @@ nvim --headless -u NONE -c "lua for _, f in ipairs(vim.fn.glob('lua/**/*.lua', f
 
 The suites cover dashboard layout and state, per-language class/id detection,
 malformed-tag ranges (HTML, XML, JSX and SVG), the save-time cleanup rules, the
-Mason executable-bit fixer and the language tooling matrix (formatters,
-linters and LSP configs). CI also lints the Markdown docs and runs
-ShellCheck on `bootstrap.sh`. For a full health check:
+Mason executable-bit fixer, the language tooling matrix (formatters, linters and
+LSP configs), the terminal slots, the key map (a key without a description or a
+mapping stolen by a later definition fails the run), the startup budget and the
+health module. CI also lints the Markdown docs and runs ShellCheck on
+`bootstrap.sh`. For a full health check:
 
 ```bash
+nvim --headless -u init.lua "+checkhealth config" +qa
 nvim --headless "+checkhealth" +qa
 nvim --headless -u init.lua "+lua dofile('scripts/contrast_audit.lua')" +qa
 ```
+
+## Pre-commit hook
+
+The repository ships a hook that runs the formatting check and every suite
+before a commit. Enable it once per clone:
+
+```bash
+git config core.hooksPath .githooks
+```
+
+`SKIP_TESTS=1 git commit` runs the formatting check only.
 
 ## Troubleshooting
 
