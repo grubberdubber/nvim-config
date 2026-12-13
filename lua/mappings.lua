@@ -314,19 +314,35 @@ end, { desc = "Resize: border down" })
 
 -- ── TERMINAL IN THE MISSING DIRECTIONS ───────────────────────────
 -- <A-h> bottom, <A-v> right and <A-i> float come from NvChad and stay as-is.
-local function git_cwd()
-    return vim.fs.root(vim.fn.expand "%:p:h", { ".git" }) or vim.fn.getcwd()
-end
+-- <A-j> and <A-k> keep their direction and their cwd; utils/terminal.lua only
+-- adds hidden-but-alive shells, slot numbers and the remembered size.
+local terminal = require "utils.terminal"
+terminal.setup()
 
 map({ "n", "t" }, "<A-j>", function()
-    require("nvchad.term").toggle { pos = "vsp", id = "leftTerm", cwd = git_cwd() }
-    vim.cmd "wincmd H"
+    terminal.toggle("left", 1)
 end, { desc = "Terminal: toggle left (repo root)" })
 
 map({ "n", "t" }, "<A-k>", function()
-    require("nvchad.term").toggle { pos = "sp", id = "upTerm", cwd = git_cwd() }
-    vim.cmd "wincmd K"
+    terminal.toggle("top", 1)
 end, { desc = "Terminal: toggle top (repo root)" })
+
+-- <C-/> toggles the main terminal in the direction it was last used. A count
+-- picks another slot: 2<C-/> toggles terminal 2.
+map({ "n", "t" }, "<C-/>", function()
+    terminal.toggle(nil, vim.v.count1)
+end, { desc = "Terminal: toggle (last direction)" })
+
+map({ "n", "t" }, "<C-_>", function()
+    terminal.toggle(nil, vim.v.count1)
+end, { desc = "Terminal: toggle (last direction)" })
+
+-- Explicit direction, independent of the remembered one.
+for key, dir in pairs { h = "left", j = "bottom", k = "top", l = "right" } do
+    map("n", "<leader>wt" .. key, function()
+        terminal.toggle(dir, 1)
+    end, { desc = "Terminal: toggle " .. dir })
+end
 
 -- ── WINBAR NAVIGATION STATE (pending selection, nothing opens yet) ─
 _G.WinbarNavState = { active = false, mode = nil, index = 1, items = {} }

@@ -1,0 +1,329 @@
+-- ── TERMINAL SLOTS ───────────────────────────────────────────────
+-- A small window manager for the shell terminals. One buffer per slot, kept
+-- alive while its window is hidden, so the same shell (history, running job)
+-- comes back when the window is toggled in again.
+--
+-- The state lives in the module table (slot -> buffer) and, for sessions, in
+-- two uppercase globals: vim.g.TermLastDir and vim.g.TermLastSize. Only those
+-- two values survive a session save, never the terminal buffer itself.
+local M = {}
+
+-- "sp" is a horizontal split (height), "vsp" a vertical one (width).
+local SPLIT = {
+    bottom = "sp",
+    top = "sp",
+    left = "vsp",
+    right = "vsp",
+}
+
+local HORIZONTAL = { top = true, bottom = true }
+local MIN_SIZE = { horizontal = 5, vertical = 40 }
+local DEFAULT_SIZE = { horizontal = 18, vertical = 100 }
+local ROOM_MARGIN = 10
+
+local DEFAULT_DIR = "bottom"
+
+M.slots = {}
+
+-- ── PURE HELPERS ─────────────────────────────────────────────────
+-- Everything below is a plain function: no window, no buffer, no option. The
+-- keymaps and the tests both rely on these decisions.
+
+---Is this a direction this module understands?
+---@param dir any
+---@return boolean
+function M.valid_dir(dir)
+    return SPLIT[dir] ~= nil
+end
+
+---The direction to use: an explicit one wins, then the last one, then bottom.
+---@param last string|nil vim.g.TermLastDir
+---@param explicit string|nil direction asked by the keymap
+---@return string
+function M.pick_dir(last, explicit)
+    if M.valid_dir(explicit) then
+        return explicit
+    end
+    if M.valid_dir(last) then
+        return last
+    end
+    return DEFAULT_DIR
+end
+
+---Normalize a slot number. `2<C-/>` passes 2; anything odd becomes 1.
+---@param count any vim.v.count1
+---@return integer
+function M.slot_from(count)
+    local slot = math.floor(tonumber(count) or 1)
+    if slot < 1 then
+        slot = 1
+    end
+    return slot
+end
+
+---Does this direction split the height (true) or the width (false)?
+---@param dir string
+---@return boolean
+function M.is_horizontal(dir)
+    return HORIZONTAL[dir] == true
+end
+
+---Size used when nothing was remembered yet.
+---@param dir string
+---@return integer
+function M.default_size(dir)
+    return M.is_horizontal(dir) and DEFAULT_SIZE.horizontal or DEFAULT_SIZE.vertical
+end
+
+---Fit a size into the screen. Never below the minimum for its axis, never so
+---large that the edited window loses all its room.
+---@param size any remembered size
+---@param total integer screen height or width
+---@param dir string
+---@return integer
+function M.clamp_size(size, total, dir)
+    local min = M.is_horizontal(dir) and MIN_SIZE.horizontal or MIN_SIZE.vertical
+    local room = (tonumber(total) or 0) - ROOM_MARGIN
+    if room < min then
+        room = min
+    end
+
+    local wanted = math.floor(tonumber(size) or 0)
+    if wanted < min then
+        wanted = min
+    end
+    if wanted > room then
+        wanted = room
+    end
+    return wanted
+end
+
+-- ── STATE ────────────────────────────────────────────────────────
+
+---Clear one slot. The buffer may still be alive; this only drops the handle.
+---@param slot integer
+function M.forget_slot(slot)
+    M.slots[M.slot_from(slot)] = nil
+end
+
+---Drop every slot handle. Used by the tests and on a fresh session.
+function M.reset()
+    M.slots = {}
+end
+
+---Buffer registered for a slot, or nil when the shell is gone.
+---@param slot integer
+---@return integer|nil
+function M.buf_for(slot)
+    local buf = M.slots[M.slot_from(slot)]
+    if buf and vim.api.nvim_buf_is_valid(buf) then
+        return buf
+    end
+    return nil
+end
+
+---Window that shows the slot, or -1 when it is hidden.
+---@param slot integer
+---@return integer
+function M.win_for(slot)
+    local buf = M.buf_for(slot)
+    return buf and vim.fn.bufwinid(buf) or -1
+end
+
+-- ── WINDOW HELPERS ───────────────────────────────────────────────
+
+---Repository root of the current buffer, else the working directory.
+---@return string
+function M.cwd()
+    return vim.fs.root(vim.fn.expand "%:p:h", { ".git" }) or vim.fn.getcwd()
+end
+
+---The shell to run, always an interactive login shell.
+---@return string
+function M.shell()
+    return vim.o.shell ~= "" and vim.o.shell or "sh"
+end
+
+---No numbers, no signs: a terminal is not a source file. `number` stays off on
+---purpose: the HybridNumbering autocmd re-enables `relativenumber` on BufEnter
+---only when `number` is on, so this keeps both off.
+---@param win integer
+function M.apply_window_options(win)
+    if not vim.api.nvim_win_is_valid(win) then
+        return
+    end
+    local function set(name, value)
+        vim.api.nvim_set_option_value(name, value, { win = win })
+    end
+    set("number", false)
+    set("relativenumber", false)
+    set("signcolumn", "no")
+    set("foldcolumn", "0")
+end
+
+---Resize the window to the remembered size for its axis.
+---@param win integer
+---@param dir string
+---@param size integer|nil
+---@return integer applied size
+function M.resize(win, dir, size)
+    local total = M.is_horizontal(dir) and vim.o.lines or vim.o.columns
+    local applied = M.clamp_size(size or M.default_size(dir), total, dir)
+    if M.is_horizontal(dir) then
+        vim.api.nvim_win_set_height(win, applied)
+    else
+        vim.api.nvim_win_set_width(win, applied)
+    end
+    return applied
+end
+
+---Store the direction and the size of a visible terminal in the globals that
+---the session keeps.
+---@param win integer
+---@param dir string|nil
+function M.remember(win, dir)
+    if not (win and vim.api.nvim_win_is_valid(win)) then
+        return
+    end
+
+    local buf = vim.api.nvim_win_get_buf(win)
+    local current = M.valid_dir(dir) and dir or vim.b[buf].term_dir
+    local chosen = M.pick_dir(vim.g.TermLastDir, current)
+
+    vim.g.TermLastDir = chosen
+    vim.g.TermLastSize = M.is_horizontal(chosen) and vim.api.nvim_win_get_height(win) or vim.api.nvim_win_get_width(win)
+end
+
+-- ── OPEN / HIDE ──────────────────────────────────────────────────
+
+---Create the shell in its slot buffer.
+---@param buf integer
+local function start_shell(buf)
+    if vim.bo[buf].buftype == "terminal" then
+        return
+    end
+    vim.api.nvim_buf_call(buf, function()
+        vim.fn.termopen(M.shell(), { cwd = M.cwd() })
+    end)
+end
+
+---Show the slot in a new window at `dir`.
+---@param slot integer
+---@param dir string
+---@return integer win
+local function show(slot, dir)
+    local buf = M.buf_for(slot)
+    if not buf then
+        buf = vim.api.nvim_create_buf(false, true)
+        vim.bo[buf].bufhidden = "hide"
+        vim.bo[buf].swapfile = false
+        vim.b[buf].term_slot = slot
+        M.slots[slot] = buf
+    end
+    vim.b[buf].term_dir = dir
+
+    -- top/left are placed above-left of the current window, bottom/right
+    -- below-right, so the edited file keeps its position.
+    local where = (dir == "top" or dir == "left") and "topleft" or "botright"
+    vim.cmd(where .. " " .. SPLIT[dir])
+
+    local win = vim.api.nvim_get_current_win()
+    vim.api.nvim_win_set_buf(win, buf)
+    start_shell(buf)
+
+    M.apply_window_options(win)
+    M.resize(win, dir, vim.g.TermLastSize)
+    return win
+end
+
+---Close the window and keep the shell running in its hidden buffer.
+---@param win integer
+---@return boolean hidden
+local function hide(win)
+    if not vim.api.nvim_win_is_valid(win) then
+        return false
+    end
+    -- Closing the last window would quit the tab; keep it visible instead.
+    if #vim.api.nvim_tabpage_list_wins(0) <= 1 then
+        return false
+    end
+    pcall(vim.api.nvim_win_close, win, false)
+    return true
+end
+
+---Toggle a terminal. Same key opens and closes it, and the shell survives.
+---@param dir string|nil explicit direction; nil reuses the last one
+---@param slot integer|nil slot number, 1 by default
+---@return string direction, boolean visible
+function M.toggle(dir, slot)
+    slot = M.slot_from(slot)
+
+    local win = M.win_for(slot)
+    if win ~= -1 then
+        M.remember(win, dir)
+        local visible = not hide(win)
+        return vim.g.TermLastDir, visible
+    end
+
+    local chosen = M.pick_dir(vim.g.TermLastDir, dir)
+    local shown = show(slot, chosen)
+    M.remember(shown, chosen)
+    return chosen, true
+end
+
+-- ── LIFECYCLE ────────────────────────────────────────────────────
+
+---The shell exited: drop the slot handle and delete the dead buffer.
+---@param buf integer
+function M.forget(buf)
+    if type(buf) ~= "number" or not vim.api.nvim_buf_is_valid(buf) then
+        return
+    end
+
+    local slot = vim.b[buf].term_slot
+    if slot and M.slots[M.slot_from(slot)] == buf then
+        M.forget_slot(slot)
+    end
+
+    -- Deleting inside TermClose is not allowed; do it on the next tick.
+    vim.schedule(function()
+        if vim.api.nvim_buf_is_valid(buf) then
+            pcall(vim.api.nvim_buf_delete, buf, { force = true })
+        end
+    end)
+end
+
+---Install the autocmds. Safe to call more than once.
+function M.setup()
+    -- A session cannot restore a shell: with "terminal" in 'sessionoptions' the
+    -- restored tab shows dead terminal buffers. Keep terminals out of the
+    -- session and let "globals" carry TermLastDir and TermLastSize instead.
+    vim.o.sessionoptions = "blank,buffers,curdir,folds,globals,help,tabpages,winsize"
+
+    local group = vim.api.nvim_create_augroup("TerminalSlots", { clear = true })
+
+    vim.api.nvim_create_autocmd("TermClose", {
+        group = group,
+        desc = "Terminal: drop the dead slot and its buffer",
+        callback = function(args)
+            M.forget(args.buf)
+        end,
+    })
+
+    vim.api.nvim_create_autocmd("FileType", {
+        group = group,
+        pattern = "terminal",
+        desc = "Terminal: no numbers or signs in a managed terminal",
+        callback = function(args)
+            if not vim.b[args.buf].term_slot then
+                return
+            end
+            local win = vim.fn.bufwinid(args.buf)
+            if win ~= -1 then
+                M.apply_window_options(win)
+            end
+        end,
+    })
+end
+
+return M
