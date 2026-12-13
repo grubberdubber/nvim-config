@@ -70,6 +70,27 @@ vim.api.nvim_create_autocmd("BufWritePre", {
     end,
 })
 
+-- ── EXTERNAL FILE CHANGES AND WINDOW BALANCE ────────────────────
+-- checktime on focus/enter picks up changes made by git, formatters or other
+-- editors. It is skipped while the command line is active, where :checktime
+-- can interrupt a half-typed command.
+vim.api.nvim_create_autocmd({ "FocusGained", "BufEnter" }, {
+    desc = "Reload files changed outside Neovim",
+    pattern = "*",
+    callback = function()
+        if vim.api.nvim_get_mode().mode ~= "c" then
+            pcall(vim.cmd, "checktime")
+        end
+    end,
+})
+
+vim.api.nvim_create_autocmd("VimResized", {
+    desc = "Keep splits balanced when the terminal is resized",
+    callback = function()
+        pcall(vim.cmd, "wincmd =")
+    end,
+})
+
 -- ── HYBRID LINE NUMBERING ────────────────────────────────────────
 local numbering_group = vim.api.nvim_create_augroup("HybridNumbering", { clear = true })
 
