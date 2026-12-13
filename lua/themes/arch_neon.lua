@@ -110,6 +110,11 @@ M.hl_add = {
 
 M.polish_hl = {
     defaults = {
+        -- The selected completion row is the one place where syntax colors sit
+        -- on a colored surface. base46 paints PmenuSel with the pmenu_bg accent
+        -- and black text, which fails against the bright accents; a dark navy
+        -- surface with body text keeps every syntax color above 4.5:1.
+        PmenuSel = { bg = "#1E3450", fg = M.base_30.white, bold = true },
         Search = { bg = "#164A3D", fg = M.base_30.white },
         CurSearch = { bg = M.base_30.teal, fg = M.base_30.black, bold = true },
         IncSearch = { bg = M.base_30.teal, fg = M.base_30.black, bold = true },

@@ -107,6 +107,9 @@ M.hl_add = {
 
 M.polish_hl = {
     defaults = {
+        -- Selected completion row: a dark violet surface with body text, so the
+        -- lime, yellow and peach accents stay readable on it.
+        PmenuSel = { bg = "#2A2140", fg = M.base_30.white, bold = true },
         Search = { bg = "#3A2A55", fg = M.base_30.white },
         CurSearch = { bg = M.base_30.purple, fg = M.base_30.black, bold = true },
         IncSearch = { bg = M.base_30.purple, fg = M.base_30.black, bold = true },

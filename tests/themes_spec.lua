@@ -126,6 +126,26 @@ for _, name in ipairs(THEMES) do
         H.check(name .. ": keywords use the base_30 yellow", theme.base_30.yellow == theme.base_16.base0E)
         H.check(name .. ": bold call rules exist", theme.hl_add["@function.call"].bold == true)
 
+        -- Completion menu: options.lua links BlinkCmpMenuSelection to PmenuSel,
+        -- so PmenuSel must be a dark surface with body text, not the accessory
+        -- pmenu_bg color with a black foreground.
+        local sel = theme.polish_hl and theme.polish_hl.defaults and theme.polish_hl.defaults.PmenuSel
+        H.check(name .. ": defines PmenuSel", type(sel) == "table" and type(sel.bg) == "string")
+        if type(sel) == "table" and type(sel.bg) == "string" then
+            H.check(name .. ": selection text is body white", sel.fg == theme.base_30.white)
+            H.check(name .. ": selection is not the pmenu accent", sel.bg ~= theme.base_30.pmenu_bg, sel.bg)
+            H.check(name .. ": selection differs from the menu background", sel.bg ~= bg, sel.bg)
+            H.check(name .. ": selection text contrast >= 7:1", contrast(sel.fg, sel.bg) >= 7)
+            H.check(name .. ": selection surfaces darker than the accents", luminance(sel.bg) < 0.06)
+            for _, key in ipairs { "base0E", "base08", "base0A", "base0D", "base0B", "base0C", "base08" } do
+                H.check(
+                    name .. ": " .. key .. " readable on the selection",
+                    contrast(theme.base_16[key], sel.bg) >= 4.5,
+                    theme.base_16[key]
+                )
+            end
+        end
+
         backgrounds[name] = bg
     end
 end
