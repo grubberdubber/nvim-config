@@ -85,6 +85,15 @@ M.opts = {
     repo_map = {
         ignore_patterns = { ".git", "node_modules" },
     },
+    -- Avante's defaults use <Tab>/<S-Tab> inside its sidebar. Keep Tab free for
+    -- snippets and tabout, and use Alt combinations in the sidebar instead.
+    mappings = {
+        sidebar = {
+            expand_tool_use = "<M-e>",
+            switch_windows = "<M-n>",
+            reverse_switch_windows = "<M-p>",
+        },
+    },
 }
 
 local function apply(choice)
