@@ -64,52 +64,31 @@ local function wrap_menu_selection(cmp, direction)
     return false
 end
 
+local tabout = require "utils.tabout"
+
 return {
     keymap = {
         preset = "default",
 
         -- ── Tab: next menu item (wrapping at the bottom); with the menu closed,
-        -- closing-bracket jump (parentheses/braces/HTML tags/punctuation).
+        -- snippets advance first, then the shared tabout helper jumps closures.
         ["<Tab>"] = {
             function(cmp)
                 return wrap_menu_selection(cmp, 1)
             end,
             "select_next",
-            function(_)
-                local line = vim.api.nvim_get_current_line()
-                local col = vim.api.nvim_win_get_cursor(0)[2]
-                local after_cursor = line:sub(col + 1)
-
-                -- Full HTML/XML closing tag -> jump over the WHOLE tag
-                -- in one go (this intentionally moves several characters,
-                -- because it is a semantic block, not a single symbol)
-                local closing_tag = after_cursor:match "^</[%w%-%.]+>"
-                if closing_tag then
-                    local right = vim.api.nvim_replace_termcodes(string.rep("<Right>", #closing_tag), true, false, true)
-                    vim.api.nvim_feedkeys(right, "n", false)
-                    return true
-                end
-
-                -- Any loose symbol/punctuation -> advance ONE character
-                local next_char = after_cursor:sub(1, 1)
-                if next_char ~= "" and next_char:match "%p" then
-                    local right = vim.api.nvim_replace_termcodes("<Right>", true, false, true)
-                    vim.api.nvim_feedkeys(right, "n", false)
-                    return true
-                end
-
-                return false
-            end,
             "snippet_forward",
+            tabout.forward,
             "fallback",
         },
-        -- ── Shift-Tab: move up in the menu (and back through snippets) ──
+        -- ── Shift-Tab: move up in the menu, then back through snippets/closures
         ["<S-Tab>"] = {
             function(cmp)
                 return wrap_menu_selection(cmp, -1)
             end,
             "select_prev",
             "snippet_backward",
+            tabout.back,
             "fallback",
         },
         ["<C-n>"] = {
