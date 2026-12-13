@@ -252,7 +252,8 @@ fuzzy-searches it with Telescope, and `<leader>ch` opens NvChad's cheatsheet.
 | `-` | Open the parent directory with Oil |
 | `<C-s>` | Save the current file |
 | `<C-q>` | Close the current window |
-| `<Tab>` / `<S-Tab>` | Next / previous buffer (outside the completion menu) |
+| `]b` / `[b` | Next / previous buffer |
+| `<C-^>` | Toggle to the alternate buffer |
 | `q` | Close auxiliary panels (Trouble, Aerial, Avante, Diffview, ...) |
 
 ### Files and search
@@ -304,6 +305,7 @@ The active theme is set in `lua/chadrc.lua`. Custom palettes under `lua/themes/`
 
 | Theme | Character |
 | --- | --- |
+| `aurora_void` | Deep navy neon palette; body and syntax colors checked at WCAG contrast |
 | `fluorodark` | Neon fluoromachine palette with strong contrast |
 | `crt_hardcore` | Pure black background and maximum-saturation ANSI colors |
 | `sakura_dracula` | Pastel accents over a Dracula background |
