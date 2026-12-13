@@ -1,6 +1,8 @@
 -- ── TABOUT ───────────────────────────────────────────────────────
--- One implementation for <Tab>/<S-Tab> outside blink's menu. It only moves
--- the cursor; it never edits the buffer, so it composes safely with snippets.
+-- Native stand-in for tabout.nvim: <Tab>/<S-Tab> step over closing and
+-- opening delimiters and whole markup tags. `plan` is pure so the decision is
+-- testable; `forward`/`back` are the only parts that move the cursor, and they
+-- only feed keys, so they never edit the buffer.
 local M = {}
 
 local MARKUP = {
@@ -34,75 +36,116 @@ local OPENERS = {
     ["`"] = true,
 }
 
-local function is_markup()
-    return MARKUP[(vim.bo.filetype or ""):lower()] == true
+---Split a line at a 1-based character index (never a byte offset).
+---@param line string
+---@param col integer
+---@return string before characters left of `col`
+---@return string rest characters from `col` on
+local function split(line, col)
+    return vim.fn.strcharpart(line, 0, col - 1), vim.fn.strcharpart(line, col - 1)
 end
 
-local function move(delta)
-    local row, col = unpack(vim.api.nvim_win_get_cursor(0))
-    local line = vim.api.nvim_get_current_line()
-    local target = col + delta
-    -- Normal mode cannot place the cursor one byte past the last character.
-    -- Insert mode can, so keep that position reachable while typing.
-    local max = vim.fn.mode():sub(1, 1) == "i" and #line or math.max(#line - 1, 0)
-    target = math.max(0, math.min(target, max))
-    if target == col then
+---Decide how far a Tab/S-Tab should jump. Pure: no cursor, no keys, no buffer.
+---@param line string
+---@param col integer 1-based index of the character under the cursor
+---@param ft string|nil buffer filetype
+---@param dir "forward"|"back"
+---@return integer|nil count characters to jump, or nil to fall through
+function M.plan(line, col, ft, dir)
+    if type(line) ~= "string" or type(col) ~= "number" or col < 1 then
+        return nil
+    end
+
+    local before, rest = split(line, col)
+
+    -- In the indentation Tab must indent, never jump over the closing
+    -- character of the code above.
+    if before:match "^%s*$" then
+        return nil
+    end
+
+    local markup = MARKUP[(ft or ""):lower()] == true
+
+    if dir == "forward" then
+        if markup then
+            local tag = rest:match "^</[%w:%.%-]+>"
+            if tag then
+                return vim.fn.strchars(tag)
+            end
+            -- A lone `>` closes the tag the cursor is inside. Outside markup
+            -- it is an operator or a generic parameter, so it never counts.
+            if rest:sub(1, 1) == ">" then
+                return 1
+            end
+        end
+        if CLOSERS[rest:sub(1, 1)] then
+            return 1
+        end
+        return nil
+    end
+
+    if dir == "back" then
+        if markup then
+            local tag = before:match "<[%w:%.%-]+[^<>]*>$"
+            if tag then
+                return vim.fn.strchars(tag)
+            end
+        end
+        -- `</x>` does not match the opening-tag pattern above (the `/` is not
+        -- part of the name class), so a closing tag is never treated as one.
+        if OPENERS[before:sub(-1)] then
+            return 1
+        end
+        return nil
+    end
+
+    return nil
+end
+
+local function in_insert_mode()
+    return vim.api.nvim_get_mode().mode:sub(1, 1) == "i"
+end
+
+---Move `count` characters with <C-g>U so the jump does not split the undo
+---block and `u` still undoes only what was typed.
+---@param count integer
+---@param key "<Right>"|"<Left>"
+local function jump(count, key)
+    vim.api.nvim_feedkeys(vim.keycode("<C-g>U" .. key):rep(count), "n", false)
+end
+
+---Jump over the closing delimiter / tag under the cursor in insert mode.
+---@return boolean jumped
+function M.forward()
+    if not in_insert_mode() then
         return false
     end
-    vim.api.nvim_win_set_cursor(0, { row, target })
+
+    local pos = vim.api.nvim_win_get_cursor(0)
+    local count = M.plan(vim.api.nvim_get_current_line(), pos[2] + 1, vim.bo.filetype, "forward")
+    if not count then
+        return false
+    end
+
+    jump(count, "<Right>")
     return true
 end
 
---- Jump over the closing delimiter at the cursor, or over a complete closing
---- tag / `>` in markup filetypes.
----@return boolean jumped
-function M.forward()
-    local line = vim.api.nvim_get_current_line()
-    local col = vim.api.nvim_win_get_cursor(0)[2]
-    local rest = line:sub(col + 1)
-    local size = 0
-
-    if is_markup() then
-        local closing_tag = rest:match "^</[%w%-%._:]+>"
-        if closing_tag then
-            size = #closing_tag
-        elseif rest:sub(1, 1) == ">" then
-            size = 1
-        end
-    end
-
-    if size == 0 and CLOSERS[rest:sub(1, 1)] then
-        size = 1
-    end
-    if size == 0 then
-        return false
-    end
-    return move(size)
-end
-
---- Jump back over the opening delimiter before the cursor, or over a complete
---- opening tag in markup filetypes.
+---Jump back over the opening delimiter / tag before the cursor in insert mode.
 ---@return boolean jumped
 function M.back()
-    local line = vim.api.nvim_get_current_line()
-    local col = vim.api.nvim_win_get_cursor(0)[2]
-    local before = line:sub(1, col)
-    local size = 0
-
-    if is_markup() then
-        local opening_tag = before:match "<[%w%-%._:]+[^<>]->$"
-        if opening_tag then
-            size = #opening_tag
-        end
-    end
-
-    if size == 0 and OPENERS[before:sub(-1)] then
-        size = 1
-    end
-    if size == 0 then
+    if not in_insert_mode() then
         return false
     end
-    return move(-size)
+
+    local pos = vim.api.nvim_win_get_cursor(0)
+    local count = M.plan(vim.api.nvim_get_current_line(), pos[2] + 1, vim.bo.filetype, "back")
+    if not count then
+        return false
+    end
+
+    jump(count, "<Left>")
+    return true
 end
 
 return M

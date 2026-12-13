@@ -47,11 +47,11 @@ Cada una fue pedida, probada y aprobada por el dueño.
 
 ### Autocompletado blink.cmp (`lua/configs/blink.lua`)
 
-- `<Tab>`: con menú abierto **baja** (`select_next` primero) y en el último ítem **vuelve al primero**; sin menú **salta cierres** (`)`, `]`, `}`, `</div>` completo, puntuación suelta) y avanza snippets.
-- `<S-Tab>`: **sube** (`select_prev`) y en el primer ítem va al último, luego `snippet_backward`, luego fallback. El ciclo se hace en el keymap (`wrap_menu_selection`) porque blink no cicla con `preselect = false`; aplica igual a `<C-n>`/`<Down>` y `<C-p>`/`<Up>`.
-- `<C-n>`/`<Down>` bajan, `<C-p>`/`<Up>` suben, `<C-y>` acepta solo con el menú de blink abierto (sin fallback: no inserta carácter de la línea superior ni toca la IA), `<C-e>` cierra, `<C-space>` abre, **`<CR>` es siempre salto de línea y nunca acepta**.
+- `<Tab>` **nunca toca el menú de completado**: avanza el hueco de un snippet, salta el cierre bajo el cursor (tabout), y si no hay nada que saltar inserta un Tab normal. Motor en `lua/utils/tabout.lua` (`plan` puro + salto con `<C-g>U`).
+- `<S-Tab>`: el mismo orden hacia atrás (`snippet_backward` → tabout hacia atrás → fallback).
+- `<C-n>`/`<Down>` bajan y `<C-p>`/`<Up>` suben en el menú, con ciclo (`wrap_menu_selection`) porque blink no cicla con `preselect = false`; `<C-y>` acepta solo con el menú abierto (sin fallback: no inserta carácter de la línea superior ni toca la IA), `<C-e>` cierra, `<C-space>` abre, **`<CR>` es siempre salto de línea y nunca acepta**.
 - El menú de blink pinta el ítem seleccionado con `cursorline` (`winhl` → `BlinkCmpMenuSelection`); los autocmds que tocan `cursorline` no deben entrar en ventanas `blink-cmp-*` o el ítem ya seleccionado pierde el resaltado.
-- `preselect = false`, `auto_insert = false` (Tab navega el menú sin insertar ni reemplazar texto; se acepta con `<C-y>`), `ghost_text` desactivado (la única letra gris inline debe ser la sugerencia de Minuet; el autocompletado normal vive en el menú), `min_keyword_length = 0`, auto-brackets activos.
+- `preselect = false`, `auto_insert = false` (navegar con `<C-n>`/`<C-p>`/flechas no inserta ni reemplaza texto; se acepta con `<C-y>`), `ghost_text` desactivado (la única letra gris inline debe ser la sugerencia de Minuet; el autocompletado normal vive en el menú), `min_keyword_length = 0`, auto-brackets activos.
 - Fuentes propias: `css_selectors`, `html_values`, `dadbod`, y las de SQL admin. No las quites ni cambies su orden sin pedir permiso.
 
 ### Módulos propios (`lua/configs/`)

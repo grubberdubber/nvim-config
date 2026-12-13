@@ -38,8 +38,8 @@ end
 
 -- blink clears the selection instead of cycling at the edges of the list when
 -- `preselect = false` (completion.list.select_next only wraps when preselect or
--- auto_insert is enabled). Wrap explicitly so the first Tab after the last item
--- goes back to the first one, and S-Tab on the first item goes to the last one.
+-- auto_insert is enabled). Wrap explicitly so <C-n>/<C-p>/<Down>/<Up> go back to
+-- the first item after the last one (and the reverse).
 local function wrap_menu_selection(cmp, direction)
     if not cmp.is_menu_visible() then
         return false
@@ -70,25 +70,22 @@ return {
     keymap = {
         preset = "default",
 
-        -- ── Tab: next menu item (wrapping at the bottom); with the menu closed,
-        -- snippets advance first, then the shared tabout helper jumps closures.
+        -- ── Tab never touches the completion menu: it advances a snippet hole,
+        -- jumps a closing delimiter (tabout) and otherwise inserts a real Tab.
+        -- The menu is driven only by <C-n>/<C-p>/arrows, <C-y> and <C-e>.
         ["<Tab>"] = {
-            function(cmp)
-                return wrap_menu_selection(cmp, 1)
-            end,
-            "select_next",
             "snippet_forward",
-            tabout.forward,
+            function()
+                return tabout.forward()
+            end,
             "fallback",
         },
-        -- ── Shift-Tab: move up in the menu, then back through snippets/closures
+        -- ── Shift-Tab: the same order backwards.
         ["<S-Tab>"] = {
-            function(cmp)
-                return wrap_menu_selection(cmp, -1)
-            end,
-            "select_prev",
             "snippet_backward",
-            tabout.back,
+            function()
+                return tabout.back()
+            end,
             "fallback",
         },
         ["<C-n>"] = {

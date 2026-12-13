@@ -144,11 +144,11 @@ nvim --headless "+checkhealth" +qa
 
 ### Completion and AI
 
-blink.cmp is the only completion menu. `<Tab>` moves down the list without
-inserting anything (accept with `<C-y>`), wraps from the last item to the first,
-and with the menu closed it jumps over closing delimiters and advances snippets.
-`<S-Tab>` moves up and wraps at the top; `<C-n>`/`<Down>` and `<C-p>`/`<Up>`
-mirror it. `<CR>` is always a newline and never accepts.
+blink.cmp is the only completion menu. It is driven by `<C-n>`/`<Down>` and
+`<C-p>`/`<Up>` (wrapping at both ends), `<C-y>` accepts and `<C-e>` closes.
+`<Tab>` and `<S-Tab>` never touch the menu: they advance or step back through
+snippet holes, jump over a closing delimiter or a whole HTML/XML tag, and
+otherwise insert a real Tab. `<CR>` is always a newline and never accepts.
 
 Ghost text is reserved for the AI frontend:
 

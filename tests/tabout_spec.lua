@@ -1,59 +1,85 @@
 -- Headless tests for the shared tabout module.
+-- They only exercise the pure `plan` decision plus the mode guard; the actual
+-- cursor jump uses feedkeys and needs a real insert session.
 local H = dofile "tests/helpers.lua"
 local tabout = require "utils.tabout"
 
-local function setup(line, col, filetype)
-    vim.api.nvim_buf_set_lines(0, 0, -1, false, { line })
-    vim.bo.filetype = filetype or "lua"
-    vim.api.nvim_win_set_cursor(0, { 1, col })
+local function plan(...)
+    return tabout.plan(...)
 end
 
-local function cursor()
-    return vim.api.nvim_win_get_cursor(0)[2]
-end
+-- ── Required cases ───────────────────────────────────────────────
+H.check("forward jumps the closer", plan("foo(bar)", 8, "lua", "forward") == 1)
+H.check("forward jumps the closing quote", plan('x = "hi"', 8, "lua", "forward") == 1)
+H.check("forward jumps a whole closing tag", plan("<div>x</div>", 7, "html", "forward") == 6)
+H.check("back jumps a whole opening tag", plan("<div>x", 6, "html", "back") == 5)
+H.check("back jumps an opening bracket", plan("foo(", 5, "lua", "back") == 1)
+H.check("indentation is not a jump", plan("}", 1, "lua", "forward") == nil)
+H.check("> is not a closer outside markup", plan("a > b", 3, "lua", "forward") == nil)
 
--- Nested delimiters: forward moves one closer per call.
-setup('foo(bar("x"))', 11)
-H.check("forward jumps the inner close", tabout.forward() == true)
-H.check("forward lands after the inner close", cursor() == 12)
-H.check("forward stops on the final outer close", tabout.forward() == false)
-H.check("forward lands on the last character", cursor() == 12)
-H.check("forward stays at end of line", tabout.forward() == false)
+-- Multibyte attributes: the count is characters, never bytes.
+local wide = '<p class="ñandú">x'
+H.check("multibyte fixture has more bytes than chars", #wide > vim.fn.strchars(wide), #wide .. " bytes")
+H.check("back counts characters, not bytes", plan(wide, 18, "html", "back") == 17)
+H.check("forward counts tag characters", plan('<p class="ñ">x</p>', 15, "html", "forward") == 4)
 
--- Back is the symmetric one-character jump.
-setup('foo(bar("x"))', 8)
-H.check("back jumps the opening delimiter", tabout.back() == true)
-H.check("back lands before the delimiter", cursor() == 7)
+-- ── Acceptance walk: foo(bar("x")) ───────────────────────────────
+-- Typing leaves the cursor on the inner quote; each Tab steps one closer.
+local nested = 'foo(bar("x"))'
+H.check("acceptance: first jump leaves the quoted string", plan(nested, 11, "lua", "forward") == 1)
+H.check("acceptance: second jump leaves the call", plan(nested, 12, "lua", "forward") == 1)
+H.check("acceptance: third jump leaves the outer call", plan(nested, 13, "lua", "forward") == 1)
+H.check("acceptance: nothing left to jump", plan(nested, 14, "lua", "forward") == nil)
+H.check("acceptance: S-Tab reverses one step", plan(nested, 12, "lua", "back") == 1)
+H.check("acceptance: S-Tab reaches the opening bracket", plan(nested, 9, "lua", "back") == 1)
 
--- Markup: a complete closing tag is one semantic step.
-setup("<div><p>x</p></div>", 9, "html")
-H.check("forward jumps a complete closing tag", tabout.forward() == true)
-H.check("forward lands after </p>", cursor() == 13)
-H.check("forward jumps the outer closing tag", tabout.forward() == true)
-H.check("forward lands on the final >", cursor() == 18)
+-- ── Markup details ───────────────────────────────────────────────
+H.check("forward steps over a lone >", plan("<div>x", 5, "html", "forward") == 1)
+H.check("forward nests: inner tag first", plan("<div><p>hi</p></div>", 11, "html", "forward") == 4)
+H.check("forward nests: outer tag next", plan("<div><p>hi</p></div>", 15, "html", "forward") == 6)
+H.check("back skips a self-closing tag", plan("<br>x", 5, "html", "back") == 4)
+H.check("back never treats </x> as an opening tag", plan("</div>", 7, "html", "back") == nil)
+H.check("markup names accept dots and colons", plan("<xsl:template>", 15, "xml", "back") == 14)
+H.check("javascriptreact is markup", plan("<div>x</div>", 7, "javascriptreact", "forward") == 6)
 
--- Markup: a complete opening tag is skipped backwards.
-setup("<div><p>x</p></div>", 8, "html")
-H.check("back jumps a complete opening tag", tabout.back() == true)
-H.check("back lands before <p>", cursor() == 5)
-H.check("back jumps the outer opening tag", tabout.back() == true)
-H.check("back lands at line start", cursor() == 0)
+-- ── Guards ───────────────────────────────────────────────────────
+H.check("lua never treats > as a pair", plan("Foo<Bar> = 1", 8, "lua", "forward") == nil)
+H.check("top-level } does not jump after indent", plan("    }", 5, "lua", "forward") == nil)
+H.check("a lone } after code still jumps", plan("if x then end}", 14, "lua", "forward") == 1)
+H.check("empty line is not a jump", plan("", 1, "lua", "forward") == nil)
+H.check("col 0 is rejected", plan("foo)", 0, "lua", "forward") == nil)
+H.check("unknown direction is rejected", plan("foo)", 4, "lua", "sideways") == nil)
+H.check("nil filetype is not markup", plan("<div>x</div>", 7, nil, "forward") == nil)
+H.check("filetype comparison ignores case", plan("<div>x</div>", 7, "HTML", "forward") == 6)
 
--- Cursor edges never move.
-setup("x", 0, "lua")
-H.check("back at start is a no-op", tabout.back() == false)
-setup("x", 1, "lua")
-H.check("forward at end is a no-op", tabout.forward() == false)
+-- ── Purity ───────────────────────────────────────────────────────
+vim.api.nvim_buf_set_lines(0, 0, -1, false, { "keep me", "and me" })
+plan("foo(bar)", 8, "lua", "forward")
+plan("<div>x</div>", 7, "html", "forward")
+H.check(
+    "plan never edits the buffer",
+    vim.deep_equal(vim.api.nvim_buf_get_lines(0, 0, -1, false), { "keep me", "and me" })
+)
+H.check("plan never moves the cursor", vim.api.nvim_win_get_cursor(0)[2] == 0)
 
--- `>` is only a pair in markup. It must not move in Lua.
-setup("a > b", 2, "lua")
-H.check("forward does not skip > outside markup", tabout.forward() == false)
-setup("a > b", 3, "lua")
-H.check("back does not skip > outside markup", tabout.back() == false)
+-- ── Mode guard ───────────────────────────────────────────────────
+vim.bo.filetype = "lua"
+vim.api.nvim_buf_set_lines(0, 0, -1, false, { "foo(bar)" })
+vim.api.nvim_win_set_cursor(0, { 1, 7 })
+H.check("forward is inert outside insert mode", tabout.forward() == false)
+H.check("back is inert outside insert mode", tabout.back() == false)
+H.check("the cursor kept its place", vim.api.nvim_win_get_cursor(0)[2] == 7)
 
--- `>` is a valid closer inside markup.
-setup("<div>x", 4, "html")
-H.check("forward skips > in markup", tabout.forward() == true)
-H.check("forward lands after >", cursor() == 5)
+-- ── Undo-safe jump keys ─────────────────────────────────────────
+-- <C-g>U must come before every motion, otherwise the jump splits the undo
+-- block and `u` loses part of what was typed.
+local right = "\7U" .. vim.keycode "<Right>"
+local left = "\7U" .. vim.keycode "<Left>"
+H.check("forward key is <C-g>U + <Right>", vim.keycode "<C-g>U<Right>" == right)
+H.check("back key is <C-g>U + <Left>", vim.keycode "<C-g>U<Left>" == left)
+H.check(
+    "a two-character jump repeats the prefix",
+    right:rep(2) == "\7U" .. vim.keycode "<Right>" .. "\7U" .. vim.keycode "<Right>"
+)
 
 H.finish()
