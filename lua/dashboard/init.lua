@@ -827,6 +827,22 @@ function M.setup(opts)
         end,
     })
 
+    -- Keep the dashboard's project/branch layout current with the last real
+    -- file window. persistence.nvim already saves a native session; this
+    -- index makes the dashboard's explicit restore choose the latest layout.
+    vim.api.nvim_create_autocmd("VimLeavePre", {
+        group = vim.api.nvim_create_augroup("DashboardSessionAutoSave", { clear = true }),
+        callback = function()
+            -- Headless runs (tests, CI) must not write the user's session index.
+            if #vim.api.nvim_list_uis() == 0 then
+                return
+            end
+            if vim.bo.buftype == "" and vim.fn.expand "%:p" ~= "" then
+                sessions.save(vim.fn.getcwd(), data.get_branch())
+            end
+        end,
+    })
+
     vim.api.nvim_create_autocmd("DirChanged", {
         callback = function()
             data.reset()

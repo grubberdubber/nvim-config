@@ -144,6 +144,29 @@ mapping.callback()
 check("listchars toggle flips the option", vim.wo.list == false)
 mapping.callback()
 
+-- ── Session restore: tabs, splits and buffers ────────────────────
+local second = project .. "/other.lua"
+vim.fn.writefile({ "return 2" }, second)
+vim.cmd("edit " .. vim.fn.fnameescape(file))
+vim.cmd("vsplit " .. vim.fn.fnameescape(second))
+vim.cmd("tabnew " .. vim.fn.fnameescape(file))
+check("layout with tabs and splits saved", sessions.save(project, "restore-branch") == true)
+local restore_entry = sessions.list(project, 1)[1]
+vim.cmd "tabonly"
+vim.cmd "only"
+check("session restore succeeds", sessions.restore(restore_entry) == true)
+check("session restores both tabs", #vim.api.nvim_list_tabpages() == 2, tostring(#vim.api.nvim_list_tabpages()))
+local max_windows = 0
+for _, tab in ipairs(vim.api.nvim_list_tabpages()) do
+    max_windows = math.max(max_windows, #vim.api.nvim_tabpage_list_wins(tab))
+end
+check("session restores the split", max_windows == 2, tostring(max_windows))
+local restored_names = {}
+for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+    restored_names[vim.api.nvim_buf_get_name(buf)] = true
+end
+check("session restores both buffers", restored_names[file] == true and restored_names[second] == true)
+
 vim.fn.delete(tmp, "rf")
 print(string.format("\n%d checks, %d failure(s)", checks, failures))
 if failures > 0 then
