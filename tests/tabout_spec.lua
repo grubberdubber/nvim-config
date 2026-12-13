@@ -11,6 +11,21 @@ end
 -- ── Required cases ───────────────────────────────────────────────
 H.check("forward jumps the closer", plan("foo(bar)", 8, "lua", "forward") == 1)
 H.check("forward jumps the closing quote", plan('x = "hi"', 8, "lua", "forward") == 1)
+
+-- ── Quote parity ────────────────────────────────────────────────
+-- Only a quote that closes a string is jumped, so an opening quote stays put.
+H.check("forward leaves the opening quote", plan('x = "hi"', 5, "lua", "forward") == nil)
+H.check("back steps over the closing quote", plan('x = "hi"', 9, "lua", "back") == 1)
+H.check("back leaves the opening quote", plan('x = "hi"', 7, "lua", "back") == nil)
+H.check("backtick pairs count too", plan("x = `a`", 7, "lua", "forward") == 1)
+H.check("single quotes pair in code", plan("f('a')", 5, "lua", "forward") == 1)
+
+-- An apostrophe in prose is not a pair: never jumped there.
+H.check("apostrophe is skipped in markdown", plan("the 'quote' here", 11, "markdown", "forward") == nil)
+H.check("the same quote jumps in code", plan("the 'quote' here", 11, "lua", "forward") == 1)
+H.check("apostrophe is skipped backwards in markdown", plan("the 'quote' here", 12, "markdown", "back") == nil)
+H.check("the same quote goes back in code", plan("the 'quote' here", 12, "lua", "back") == 1)
+H.check("gitcommit is prose too", plan("it's 'x'", 7, "gitcommit", "forward") == nil)
 H.check("forward jumps a whole closing tag", plan("<div>x</div>", 7, "html", "forward") == 6)
 H.check("back jumps a whole opening tag", plan("<div>x", 6, "html", "back") == 5)
 H.check("back jumps an opening bracket", plan("foo(", 5, "lua", "back") == 1)
@@ -46,6 +61,16 @@ H.check("javascriptreact is markup", plan("<div>x</div>", 7, "javascriptreact", 
 H.check("lua never treats > as a pair", plan("Foo<Bar> = 1", 8, "lua", "forward") == nil)
 H.check("top-level } does not jump after indent", plan("    }", 5, "lua", "forward") == nil)
 H.check("a lone } after code still jumps", plan("if x then end}", 14, "lua", "forward") == 1)
+
+-- ── Never jumped ────────────────────────────────────────────────
+-- Punctuation is what the user types; Tab must keep its normal meaning.
+H.check("comma is not a pair", plan("a, b", 2, "lua", "forward") == nil)
+H.check("semicolon is not a pair", plan("a; b", 2, "lua", "forward") == nil)
+H.check("colon is not a pair", plan("a: b", 2, "lua", "forward") == nil)
+H.check("dot is not a pair", plan("a.b", 2, "lua", "forward") == nil)
+H.check("equals is not a pair", plan("a = b", 2, "lua", "forward") == nil)
+H.check("arrow is not a pair", plan("x -> y", 4, "lua", "forward") == nil)
+H.check("tex $ is not implemented", plan("$x$", 3, "tex", "forward") == nil)
 H.check("empty line is not a jump", plan("", 1, "lua", "forward") == nil)
 H.check("col 0 is rejected", plan("foo)", 0, "lua", "forward") == nil)
 H.check("unknown direction is rejected", plan("foo)", 4, "lua", "sideways") == nil)

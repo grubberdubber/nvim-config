@@ -47,7 +47,7 @@ Cada una fue pedida, probada y aprobada por el dueño.
 
 ### Autocompletado blink.cmp (`lua/configs/blink.lua`)
 
-- `<Tab>` **nunca toca el menú de completado**: avanza el hueco de un snippet, salta el cierre bajo el cursor (tabout), y si no hay nada que saltar inserta un Tab normal. Motor en `lua/utils/tabout.lua` (`plan` puro + salto con `<C-g>U`).
+- `<Tab>` **nunca toca el menú de completado**: avanza el hueco de un snippet, salta el cierre bajo el cursor (tabout), y si no hay nada que saltar inserta un Tab normal. Motor en `lua/utils/tabout.lua` (`plan` puro + salto con `<C-g>U`). Salta `) ] }`, comillas solo cuando cierran (regla de paridad; `'` excluida en markdown/text/gitcommit) y, en marcado, `>` y etiquetas completas. Nunca salta `, ; : . =` ni `<`/`>` fuera de marcado.
 - `<S-Tab>`: el mismo orden hacia atrás (`snippet_backward` → tabout hacia atrás → fallback).
 - `<C-n>`/`<Down>` bajan y `<C-p>`/`<Up>` suben en el menú, con ciclo (`wrap_menu_selection`) porque blink no cicla con `preselect = false`; `<C-y>` acepta solo con el menú abierto (sin fallback: no inserta carácter de la línea superior ni toca la IA), `<C-e>` cierra, `<C-space>` abre, **`<CR>` es siempre salto de línea y nunca acepta**.
 - El menú de blink pinta el ítem seleccionado con `cursorline` (`winhl` → `BlinkCmpMenuSelection`); los autocmds que tocan `cursorline` no deben entrar en ventanas `blink-cmp-*` o el ítem ya seleccionado pierde el resaltado.
