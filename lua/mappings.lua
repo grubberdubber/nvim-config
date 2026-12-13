@@ -1,6 +1,15 @@
 ---@diagnostic disable: undefined-global
 require "nvchad.mappings"
 
+-- Tab is owned by blink.cmp/tabout in insert and select. Remove NvChad's
+-- tabufline buffer mappings and Neovim's global snippet fallback, which would
+-- otherwise be another Tab mapping outside that path. `]b`/`[b` and <C-^>
+-- cover buffer navigation without touching Tab.
+for _, mode in ipairs { "n", "i", "s" } do
+    pcall(vim.keymap.del, mode, "<Tab>")
+    pcall(vim.keymap.del, mode, "<S-Tab>")
+end
+
 local map = vim.keymap.set
 
 -- ── CORE ─────────────────────────────────────────────────────────
@@ -17,8 +26,6 @@ map("n", "k", "v:count == 0 ? 'gk' : 'k'", { expr = true, desc = "Move: up (wrap
 
 map("v", "<A-j>", ":m '>+1<CR>gv=gv", { desc = "Move: selection down" })
 map("v", "<A-k>", ":m '<-2<CR>gv=gv", { desc = "Move: selection up" })
-map("n", "<A-j>", ":m .+1<CR>==", { desc = "Move: line down" })
-map("n", "<A-k>", ":m .-2<CR>==", { desc = "Move: line up" })
 map("v", "<", "<gv", { desc = "Indent: left" })
 map("v", ">", ">gv", { desc = "Indent: right" })
 map("v", "p", '"_dP', { desc = "Paste: keep register" })
@@ -28,8 +35,6 @@ map("n", "<C-l>", "<C-w>l", { desc = "Window: focus right" })
 map("n", "<C-j>", "<C-w>j", { desc = "Window: focus below" })
 map("n", "<C-k>", "<C-w>k", { desc = "Window: focus above" })
 
-map("n", "<Tab>", "<cmd>bnext<CR>", { desc = "Buffer: next" })
-map("n", "<S-Tab>", "<cmd>bprevious<CR>", { desc = "Buffer: previous" })
 map("n", "<leader>x", "<cmd>bdelete<CR>", { desc = "Buffer: delete current" })
 
 -- ── LSP ──────────────────────────────────────────────────────────
@@ -82,12 +87,6 @@ map("v", "<leader>dq", ":'<,'>DB<CR>", { desc = "Database: execute selection" })
 map(
     "n",
     "<leader>tt",
-    "<cmd>Trouble diagnostics toggle focus=true win.position=bottom<CR>",
-    { desc = "Trouble: project diagnostics" }
-)
-map(
-    "n",
-    "<leader>tx",
     "<cmd>Trouble diagnostics toggle focus=true win.position=bottom<CR>",
     { desc = "Trouble: project diagnostics" }
 )
