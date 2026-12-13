@@ -499,7 +499,9 @@ local plugins = {
     {
         "folke/which-key.nvim",
         event = "VeryLazy",
-        opts = { preset = "modern", delay = 400 },
+        -- Fixed delay. which-key 3.17 accepts `delay` and does not inherit
+        -- 'timeoutlen', so changing jk's timeout cannot hide the popup.
+        opts = { preset = "modern", delay = 300 },
     },
 
     {

@@ -141,7 +141,7 @@ opt.shortmess:append "S"
 o.scrolloff = 8
 o.signcolumn = "auto:2"
 o.updatetime = 250
-o.timeoutlen = 400
+o.timeoutlen = 300 -- jk exits fast; which-key has its own delay, not this value
 o.splitbelow = true
 o.splitright = true
 opt.clipboard = ""
@@ -154,3 +154,10 @@ opt.cmdheight = 1 -- The command-line row also hosts the bottom search/selection
 o.laststatus = 3
 opt.showcmd = true
 opt.showcmdloc = "last" -- Pending commands stay below the statusline, never inside it
+
+-- ── COMMAND-LINE PREVIEW AND WINDOW BEHAVIOR ────────────────────
+o.inccommand = "split" -- preview substitutions in a split, never in the file
+-- Ask before discarding modified buffers instead of failing the command.
+o.confirm = true
+-- Keep the screen position after jumps such as :tag and :cnext.
+o.jumpoptions = "view"
