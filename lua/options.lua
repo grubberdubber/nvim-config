@@ -20,6 +20,9 @@ local function apply_custom_colors()
     -- glyph but use the editor background so a new terminal/DAP/Aerial window
     -- does not paint a full-width statusline strip between panes.
     local normal = vim.api.nvim_get_hl(0, { name = "Normal", link = false })
+    -- The current line number must stay readable in every mode. Derive it
+    -- from the theme's body text instead of hardcoding a hex value.
+    vim.api.nvim_set_hl(0, "CursorLineNr", { fg = normal.fg, bg = "NONE" })
     local separator = vim.api.nvim_get_hl(0, { name = "WinSeparator", link = false })
     vim.api.nvim_set_hl(0, "WinSeparator", { fg = separator.fg, bg = normal.bg })
     vim.api.nvim_set_hl(0, "StatusLineNC", { fg = normal.fg, bg = normal.bg })

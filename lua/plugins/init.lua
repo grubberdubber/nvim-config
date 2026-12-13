@@ -887,6 +887,22 @@ local plugins = {
         config = function()
             local builtin = require "statuscol.builtin"
 
+            -- statuscol's lnumfunc returns plain text, so Neovim does not know
+            -- which row is the cursor line. Prefix only that row with
+            -- CursorLineNr: the number stays white in normal, insert, visual
+            -- and every other mode.
+            local function lnum(args)
+                local text = builtin.lnumfunc(args)
+                -- relnum is 0 for every line when relativenumber is off
+                -- (insert mode), so compare against the window's real cursor.
+                local is_current = args.rnu and args.relnum == 0
+                    or not args.rnu and args.lnum == vim.api.nvim_win_get_cursor(args.win)[1]
+                if is_current then
+                    return "%#CursorLineNr#" .. text
+                end
+                return text
+            end
+
             -- VS Code style triangles instead of Vim's classic arrows, with no
             -- vertical line connecting fold levels.
             vim.opt.fillchars:append {
@@ -915,7 +931,7 @@ local plugins = {
                         click = "v:lua.ScSa",
                     },
                     -- 3. Hybrid numbering (absolute at the cursor, relative elsewhere)
-                    { text = { builtin.lnumfunc, " " }, click = "v:lua.ScLa" },
+                    { text = { lnum, " " }, click = "v:lua.ScLa" },
                     -- 4. Fold column: triangles without nesting digits
                     { text = { builtin.foldfunc }, click = "v:lua.ScFa" },
                 },
