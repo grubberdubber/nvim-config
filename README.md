@@ -306,6 +306,9 @@ The active theme is set in `lua/chadrc.lua`. Custom palettes under `lua/themes/`
 | Theme | Character |
 | --- | --- |
 | `aurora_void` | Deep navy neon palette; body and syntax colors checked at WCAG contrast |
+| `arch_neon` | Navy canvas, yellow keywords, green identifiers (screenshot match) |
+| `cobalt_jade` | Teal canvas, same yellow/green split with mint names and coral strings |
+| `violet_static` | Violet-black canvas, yellow keywords, lime names |
 | `fluorodark` | Neon fluoromachine palette with strong contrast |
 | `crt_hardcore` | Pure black background and maximum-saturation ANSI colors |
 | `sakura_dracula` | Pastel accents over a Dracula background |
