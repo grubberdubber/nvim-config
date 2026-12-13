@@ -75,8 +75,28 @@ H.check("forget ignores a nil buffer", pcall(term.forget, nil) == true)
 H.check("forget ignores an invalid buffer", pcall(term.forget, 99999) == true)
 H.check("forget ignores a non-number", pcall(term.forget, "12") == true)
 
+-- ── Per-slot memory ────────────────────────────────────────────
+vim.g.TermLastDir = nil
+vim.g.TermLastSize = nil
+term.reset()
+H.check("a fresh slot 2 defaults to bottom", term.remembered_dir(2) == "bottom")
+term.remember_values(2, "top", 22)
+H.check("slot 2 remembers its direction", term.remembered_dir(2) == "top")
+H.check("slot 2 remembers its size", term.remembered_size(2) == 22)
+H.check("slot 2 writes no session global", vim.g.TermLastDir == nil)
+H.check("slot 1 keeps its own default", term.remembered_dir(1) == "bottom")
+term.remember_values(1, "left", 70)
+H.check("slot 1 keeps its own direction", term.remembered_dir(1) == "left")
+H.check("slot 2 keeps top after slot 1 changed", term.remembered_dir(2) == "top")
+H.check("slot 1 mirrors its direction to the global", vim.g.TermLastDir == "left")
+H.check("slot 1 mirrors its size to the global", vim.g.TermLastSize == 70)
+term.remember_values(2, "float", nil)
+H.check("an invalid direction keeps the previous one", term.remembered_dir(2) == "top")
+H.check("a nil size keeps the previous one", term.remembered_size(2) == 22)
+term.reset()
+H.check("reset forgets the slot memory", term.remembered_dir(2) == "bottom")
+
 -- ── Session globals ─────────────────────────────────────────────
-term.setup()
 vim.g.TermLastDir = "left"
 vim.g.TermLastSize = 77
 H.check("the session global keeps the direction", vim.g.TermLastDir == "left")
@@ -86,5 +106,54 @@ H.check("sessionoptions has globals", vim.o.sessionoptions:find "globals" ~= nil
 H.check("sessionoptions has no terminal", vim.o.sessionoptions:find "terminal" == nil, vim.o.sessionoptions)
 vim.g.TermLastDir = nil
 vim.g.TermLastSize = nil
+
+-- ── Two independent shells (real windows) ───────────────────────
+-- Needs windows and a shell, but headless Neovim has both; only the visuals
+-- and the key presses need a real UI.
+term.setup()
+term.reset()
+
+local dir_left, shown_left = term.toggle("left", 1)
+local dir_top, shown_top = term.toggle("top", 2)
+H.check("each slot opens in its own direction", dir_left == "left" and dir_top == "top")
+H.check("both slots are visible at once", shown_left and shown_top)
+
+local left_buf, top_buf = term.buf_for(1), term.buf_for(2)
+H.check("slots do not share a buffer", left_buf ~= nil and top_buf ~= nil and left_buf ~= top_buf)
+H.check(
+    "each slot has its own window",
+    term.win_for(1) ~= -1 and term.win_for(2) ~= -1 and term.win_for(1) ~= term.win_for(2)
+)
+H.check(
+    "both slots hold a terminal buffer",
+    left_buf ~= nil
+        and top_buf ~= nil
+        and vim.bo[left_buf].buftype == "terminal"
+        and vim.bo[top_buf].buftype == "terminal"
+)
+
+term.toggle("left", 1)
+H.check("hiding slot 1 closes only its window", term.win_for(1) == -1 and term.win_for(2) ~= -1)
+H.check("hiding slot 1 keeps its shell alive", term.buf_for(1) == left_buf and vim.api.nvim_buf_is_valid(left_buf))
+
+-- The shell exits: only that slot and that buffer go away.
+if left_buf then
+    pcall(vim.fn.jobstop, vim.b[left_buf].terminal_job_id)
+end
+vim.wait(1000, function()
+    return term.buf_for(1) == nil
+end)
+H.check("a closed shell drops its slot handle", term.buf_for(1) == nil)
+H.check("a closed shell deletes its buffer", left_buf ~= nil and not vim.api.nvim_buf_is_valid(left_buf))
+H.check("slot 2 survives slot 1 closing", term.buf_for(2) == top_buf and vim.api.nvim_buf_is_valid(top_buf))
+H.check("slot 2 stays visible", term.win_for(2) ~= -1)
+
+if top_buf and vim.api.nvim_buf_is_valid(top_buf) then
+    pcall(vim.fn.jobstop, vim.b[top_buf].terminal_job_id)
+    vim.wait(1000, function()
+        return term.buf_for(2) == nil
+    end)
+end
+H.check("closing slot 2 leaves no handle behind", term.buf_for(2) == nil)
 
 H.finish()

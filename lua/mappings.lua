@@ -323,8 +323,10 @@ map({ "n", "t" }, "<A-j>", function()
     terminal.toggle("left", 1)
 end, { desc = "Terminal: toggle left (repo root)" })
 
+-- Fixed slot per key: the left shell and the top shell are two different
+-- shells and can be open at the same time, as they were before.
 map({ "n", "t" }, "<A-k>", function()
-    terminal.toggle("top", 1)
+    terminal.toggle("top", 2)
 end, { desc = "Terminal: toggle top (repo root)" })
 
 -- <C-/> toggles the main terminal in the direction it was last used. A count

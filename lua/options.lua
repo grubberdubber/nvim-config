@@ -147,6 +147,11 @@ o.splitright = true
 opt.clipboard = ""
 o.undofile = true
 opt.fileformats = { "unix", "dos" }
+
+-- A session cannot restore a shell: with "terminal" in 'sessionoptions' the
+-- restored tab shows dead terminal buffers. Keep terminals out of the session
+-- and let "globals" carry TermLastDir and TermLastSize instead.
+opt.sessionoptions = { "blank", "buffers", "curdir", "folds", "globals", "help", "tabpages", "winsize" }
 opt.cmdheight = 1 -- The command-line row also hosts the bottom search/selection HUD
 -- One global statusline at the bottom. Some plugins temporarily change this
 -- to 2, which paints an extra bar inside every DAP panel; DAP re-asserts it

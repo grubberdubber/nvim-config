@@ -1,11 +1,12 @@
 -- ── TERMINAL SLOTS ───────────────────────────────────────────────
 -- A small window manager for the shell terminals. One buffer per slot, kept
 -- alive while its window is hidden, so the same shell (history, running job)
--- comes back when the window is toggled in again.
+-- comes back when the window is toggled in again. Slots are independent: the
+-- left terminal and the top terminal are two different shells.
 --
--- The state lives in the module table (slot -> buffer) and, for sessions, in
--- two uppercase globals: vim.g.TermLastDir and vim.g.TermLastSize. Only those
--- two values survive a session save, never the terminal buffer itself.
+-- The state lives in the module tables (slot -> buffer, slot -> direction and
+-- size). Only the main slot is written to the two uppercase globals that a
+-- session keeps: vim.g.TermLastDir and vim.g.TermLastSize.
 local M = {}
 
 -- "sp" is a horizontal split (height), "vsp" a vertical one (width).
@@ -22,8 +23,11 @@ local DEFAULT_SIZE = { horizontal = 18, vertical = 100 }
 local ROOM_MARGIN = 10
 
 local DEFAULT_DIR = "bottom"
+-- The slot that <C-/> toggles, and the only one a session remembers.
+local MAIN_SLOT = 1
 
 M.slots = {}
+M.memory = {}
 
 -- ── PURE HELPERS ─────────────────────────────────────────────────
 -- Everything below is a plain function: no window, no buffer, no option. The
@@ -37,7 +41,7 @@ function M.valid_dir(dir)
 end
 
 ---The direction to use: an explicit one wins, then the last one, then bottom.
----@param last string|nil vim.g.TermLastDir
+---@param last string|nil
 ---@param explicit string|nil direction asked by the keymap
 ---@return string
 function M.pick_dir(last, explicit)
@@ -98,17 +102,76 @@ function M.clamp_size(size, total, dir)
     return wanted
 end
 
+-- ── PER-SLOT MEMORY ──────────────────────────────────────────────
+-- Each slot remembers its own direction and size. A global "last direction"
+-- would make <C-/> move the main shell to wherever the top shell sat, so the
+-- memory is per slot and only the main one is persisted.
+
+---Direction remembered for a slot.
+---@param slot integer
+---@return string
+function M.remembered_dir(slot)
+    slot = M.slot_from(slot)
+    local mem = M.memory[slot]
+    if mem and M.valid_dir(mem.dir) then
+        return mem.dir
+    end
+    if slot == MAIN_SLOT then
+        return M.pick_dir(vim.g.TermLastDir, nil)
+    end
+    return DEFAULT_DIR
+end
+
+---Size remembered for a slot, or nil when the default must be used.
+---@param slot integer
+---@return integer|nil
+function M.remembered_size(slot)
+    slot = M.slot_from(slot)
+    local mem = M.memory[slot]
+    if mem and mem.size then
+        return mem.size
+    end
+    if slot == MAIN_SLOT then
+        return vim.g.TermLastSize
+    end
+    return nil
+end
+
+---Store a direction and a size for one slot, without touching any window.
+---Only the main slot is mirrored to the session globals.
+---@param slot integer
+---@param dir string|nil
+---@param size integer|nil
+---@return table memory entry
+function M.remember_values(slot, dir, size)
+    slot = M.slot_from(slot)
+    local current = M.memory[slot] or {}
+
+    local chosen = M.valid_dir(dir) and dir or (current.dir or M.remembered_dir(slot))
+    local kept = tonumber(size) or current.size
+
+    M.memory[slot] = { dir = chosen, size = kept }
+    if slot == MAIN_SLOT then
+        vim.g.TermLastDir = chosen
+        if kept then
+            vim.g.TermLastSize = kept
+        end
+    end
+    return M.memory[slot]
+end
+
 -- ── STATE ────────────────────────────────────────────────────────
 
----Clear one slot. The buffer may still be alive; this only drops the handle.
+---Clear one slot handle. The buffer may still be alive; this only drops it.
 ---@param slot integer
 function M.forget_slot(slot)
     M.slots[M.slot_from(slot)] = nil
 end
 
----Drop every slot handle. Used by the tests and on a fresh session.
+---Drop every slot handle and every memory entry. Used by the tests.
 function M.reset()
     M.slots = {}
+    M.memory = {}
 end
 
 ---Buffer registered for a slot, or nil when the shell is gone.
@@ -177,21 +240,24 @@ function M.resize(win, dir, size)
     return applied
 end
 
----Store the direction and the size of a visible terminal in the globals that
----the session keeps.
+---Read the direction and the size of a visible terminal and store them for its
+---slot. The direction always comes from the buffer, never from the keymap, so
+---hiding a window cannot rewrite where it was.
+---@param slot integer
 ---@param win integer
----@param dir string|nil
-function M.remember(win, dir)
+function M.remember(slot, win)
     if not (win and vim.api.nvim_win_is_valid(win)) then
         return
     end
 
     local buf = vim.api.nvim_win_get_buf(win)
-    local current = M.valid_dir(dir) and dir or vim.b[buf].term_dir
-    local chosen = M.pick_dir(vim.g.TermLastDir, current)
+    local dir = vim.b[buf].term_dir
+    if not M.valid_dir(dir) then
+        return
+    end
 
-    vim.g.TermLastDir = chosen
-    vim.g.TermLastSize = M.is_horizontal(chosen) and vim.api.nvim_win_get_height(win) or vim.api.nvim_win_get_width(win)
+    local size = M.is_horizontal(dir) and vim.api.nvim_win_get_height(win) or vim.api.nvim_win_get_width(win)
+    M.remember_values(slot, dir, size)
 end
 
 -- ── OPEN / HIDE ──────────────────────────────────────────────────
@@ -232,7 +298,7 @@ local function show(slot, dir)
     start_shell(buf)
 
     M.apply_window_options(win)
-    M.resize(win, dir, vim.g.TermLastSize)
+    M.resize(win, dir, M.remembered_size(slot))
     return win
 end
 
@@ -251,8 +317,9 @@ local function hide(win)
     return true
 end
 
----Toggle a terminal. Same key opens and closes it, and the shell survives.
----@param dir string|nil explicit direction; nil reuses the last one
+---Toggle one terminal. Same key opens and closes it, and its shell survives.
+---Only the window of this slot is touched.
+---@param dir string|nil explicit direction; nil reuses the slot's own memory
 ---@param slot integer|nil slot number, 1 by default
 ---@return string direction, boolean visible
 function M.toggle(dir, slot)
@@ -260,20 +327,21 @@ function M.toggle(dir, slot)
 
     local win = M.win_for(slot)
     if win ~= -1 then
-        M.remember(win, dir)
+        M.remember(slot, win)
         local visible = not hide(win)
-        return vim.g.TermLastDir, visible
+        return M.remembered_dir(slot), visible
     end
 
-    local chosen = M.pick_dir(vim.g.TermLastDir, dir)
+    local chosen = M.valid_dir(dir) and dir or M.remembered_dir(slot)
     local shown = show(slot, chosen)
-    M.remember(shown, chosen)
+    M.remember(slot, shown)
     return chosen, true
 end
 
 -- ── LIFECYCLE ────────────────────────────────────────────────────
 
----The shell exited: drop the slot handle and delete the dead buffer.
+---The shell exited: drop the slot handle and delete the dead buffer. The other
+---slots and their memory are left untouched.
 ---@param buf integer
 function M.forget(buf)
     if type(buf) ~= "number" or not vim.api.nvim_buf_is_valid(buf) then
@@ -295,11 +363,6 @@ end
 
 ---Install the autocmds. Safe to call more than once.
 function M.setup()
-    -- A session cannot restore a shell: with "terminal" in 'sessionoptions' the
-    -- restored tab shows dead terminal buffers. Keep terminals out of the
-    -- session and let "globals" carry TermLastDir and TermLastSize instead.
-    vim.o.sessionoptions = "blank,buffers,curdir,folds,globals,help,tabpages,winsize"
-
     local group = vim.api.nvim_create_augroup("TerminalSlots", { clear = true })
 
     vim.api.nvim_create_autocmd("TermClose", {
