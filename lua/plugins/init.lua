@@ -345,95 +345,102 @@ local plugins = {
     },
 
     -- ── UNIFIED SYNTAX TREE (TREESITTER + TEXTOBJECTS) ─────
+    -- ── UNIFIED SYNTAX TREE (TREESITTER + TEXTOBJECTS) ─────
     {
         "nvim-treesitter/nvim-treesitter",
-        branch = "master",
+        branch = "main",
+        lazy = false,
         build = ":TSUpdate",
-        -- Load on the first real buffer; FileType covers unnamed buffers and
-        -- dashboard/UI buffers are skipped (they have a non-empty buftype).
-        event = { "BufReadPre", "BufNewFile", "FileType" },
-        cond = function()
-            return vim.bo.buftype == "" and vim.bo.filetype ~= "dashboard"
-        end,
         dependencies = {
-            "nvim-treesitter/nvim-treesitter-textobjects",
+            { "nvim-treesitter/nvim-treesitter-textobjects", branch = "main" },
         },
         config = function()
-            require("nvim-treesitter.configs").setup {
-                ensure_installed = {
-                    "vim",
-                    "lua",
-                    "vimdoc",
-                    "html",
-                    "css",
-                    "javascript",
-                    "typescript",
-                    "php",
-                    "c",
-                    "cpp",
-                    "arduino",
-                    "rust",
-                    "go",
-                    "c_sharp",
-                    "kotlin",
-                    "java",
-                    "objc",
-                    "asm",
-                    "python",
-                    "bash",
-                    "powershell",
-                    "ruby",
-                    "perl",
-                    "r",
-                    "julia",
-                    "matlab",
-                    "nim",
-                    "sql",
-                    "scala",
-                    "dart",
-                    "terraform",
-                    "gotmpl",
-                    "json",
-                    "yaml",
-                    "toml",
-                    "markdown",
-                    "markdown_inline",
-                    "dockerfile",
-                    "graphql",
-                    "ini",
-                    "hcl",
-                    "gitignore",
-                    "git_config",
-                    "tsx",
-                    "vue",
-                    "svelte",
-                    "zig",
-                    "haskell",
-                    "elixir",
-                    "heex",
-                    "swift",
-                    "xml",
-                    "diff",
-                    "regex",
-                    "csv",
-                    "hurl",
-                },
-                highlight = { enable = true },
-                indent = { enable = true },
-                textobjects = {
-                    select = {
-                        enable = true,
-                        lookahead = true,
-                        keymaps = {
-                            ["af"] = "@function.outer",
-                            ["if"] = "@function.inner",
-                            ["ac"] = "@class.outer",
-                            ["ic"] = "@class.inner",
-                            ["aq"] = "@statement.outer",
-                        },
-                    },
-                },
+            local parsers = {
+                "vim",
+                "lua",
+                "vimdoc",
+                "html",
+                "css",
+                "javascript",
+                "typescript",
+                "php",
+                "c",
+                "cpp",
+                "arduino",
+                "rust",
+                "go",
+                "c_sharp",
+                "kotlin",
+                "java",
+                "objc",
+                "asm",
+                "python",
+                "bash",
+                "powershell",
+                "ruby",
+                "perl",
+                "r",
+                "julia",
+                "matlab",
+                "nim",
+                "sql",
+                "scala",
+                "dart",
+                "terraform",
+                "gotmpl",
+                "json",
+                "yaml",
+                "toml",
+                "markdown",
+                "markdown_inline",
+                "dockerfile",
+                "graphql",
+                "ini",
+                "hcl",
+                "gitignore",
+                "git_config",
+                "tsx",
+                "vue",
+                "svelte",
+                "zig",
+                "haskell",
+                "elixir",
+                "heex",
+                "swift",
+                "xml",
+                "diff",
+                "regex",
+                "csv",
+                "hurl",
             }
+
+            require("nvim-treesitter").install(parsers)
+
+            vim.api.nvim_create_autocmd("FileType", {
+                pattern = parsers,
+                callback = function()
+                    vim.treesitter.start()
+                    vim.bo.indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
+                end,
+            })
+
+            require("nvim-treesitter-textobjects").setup {
+                select = { lookahead = true },
+            }
+
+            local select = require "nvim-treesitter-textobjects.select"
+            local keymaps = {
+                ["af"] = "@function.outer",
+                ["if"] = "@function.inner",
+                ["ac"] = "@class.outer",
+                ["ic"] = "@class.inner",
+                ["aq"] = "@statement.outer",
+            }
+            for key, query in pairs(keymaps) do
+                vim.keymap.set({ "x", "o" }, key, function()
+                    select.select_textobject(query, "textobjects")
+                end)
+            end
         end,
     },
 
