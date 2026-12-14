@@ -73,7 +73,7 @@ NvChad v2.5 · lazy.nvim · Neovim 0.12+ · Arch Linux
 | OS | Arch Linux (the Lua config is portable; `bootstrap.sh` is Arch-only) |
 | Terminal | kitty with true color and a Nerd Font |
 | Build tools | `git`, `make`, `cargo` (avante.nvim) |
-| Tree-sitter | `tree-sitter-cli` 0.25.x (0.27 removed `--no-bindings`, used by the pinned parser build) |
+| Tree-sitter | `tree-sitter-cli` 0.26.1 or newer (CI uses 0.26.9) |
 | Search | `ripgrep`, `fd` |
 | Runtime | `nodejs` (markdownlint, prettier), `jq` (Hurl), `tree-sitter-cli` |
 | Language SDKs | Go, Rust, Zig, Elixir (`mix`), GHC/Cabal (Haskell), `libxml2` (xmllint) |
