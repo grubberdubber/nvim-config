@@ -345,7 +345,6 @@ local plugins = {
     },
 
     -- ── UNIFIED SYNTAX TREE (TREESITTER + TEXTOBJECTS) ─────
-    -- ── UNIFIED SYNTAX TREE (TREESITTER + TEXTOBJECTS) ─────
     {
         "nvim-treesitter/nvim-treesitter",
         branch = "main",
@@ -355,74 +354,7 @@ local plugins = {
             { "nvim-treesitter/nvim-treesitter-textobjects", branch = "main" },
         },
         config = function()
-            local parsers = {
-                "vim",
-                "lua",
-                "vimdoc",
-                "html",
-                "css",
-                "javascript",
-                "typescript",
-                "php",
-                "c",
-                "cpp",
-                "arduino",
-                "rust",
-                "go",
-                "c_sharp",
-                "kotlin",
-                "java",
-                "objc",
-                "asm",
-                "python",
-                "bash",
-                "powershell",
-                "ruby",
-                "perl",
-                "r",
-                "julia",
-                "matlab",
-                "nim",
-                "sql",
-                "scala",
-                "dart",
-                "terraform",
-                "gotmpl",
-                "json",
-                "yaml",
-                "toml",
-                "markdown",
-                "markdown_inline",
-                "dockerfile",
-                "graphql",
-                "ini",
-                "hcl",
-                "gitignore",
-                "git_config",
-                "tsx",
-                "vue",
-                "svelte",
-                "zig",
-                "haskell",
-                "elixir",
-                "heex",
-                "swift",
-                "xml",
-                "diff",
-                "regex",
-                "csv",
-                "hurl",
-            }
-
-            require("nvim-treesitter").install(parsers)
-
-            vim.api.nvim_create_autocmd("FileType", {
-                pattern = parsers,
-                callback = function()
-                    vim.treesitter.start()
-                    vim.bo.indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
-                end,
-            })
+            require("configs.treesitter").setup()
 
             require("nvim-treesitter-textobjects").setup {
                 select = { lookahead = true },

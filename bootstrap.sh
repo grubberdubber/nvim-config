@@ -71,10 +71,10 @@ fi
 # Con lazy-lock.json se restauran las versiones exactas; sin él, se instala lo último.
 if [ -f "$NVIM_DIR/lazy-lock.json" ]; then
     log "Restaurando plugins desde lazy-lock.json"
-    nvim --headless "+Lazy! restore" +qa
+    NVIM_SKIP_TS_INSTALL=1 nvim --headless "+Lazy! restore" +qa
 else
     log "Instalando plugins (no hay lazy-lock.json)"
-    nvim --headless "+Lazy! sync" +qa
+    NVIM_SKIP_TS_INSTALL=1 nvim --headless "+Lazy! sync" +qa
 fi
 # PlatformIO Core lives in an isolated pipx environment, not in pacman.
 if ! command -v pio >/dev/null; then
@@ -83,12 +83,14 @@ if ! command -v pio >/dev/null; then
 fi
 
 log "Compilando avante.nvim (puede tardar varios minutos)"
-nvim --headless "+Lazy! build avante.nvim" +qa ||
+NVIM_SKIP_TS_INSTALL=1 nvim --headless "+Lazy! build avante.nvim" +qa ||
     warn "avante no compiló; abre nvim y ejecuta :Lazy build avante.nvim"
 
 # ── 4. Parsers de Tree-sitter ─────────────────────────────────────
 log "Compilando parsers de Tree-sitter"
-nvim --headless "+Lazy! load nvim-treesitter" "+TSUpdateSync" +qa ||
+NVIM_SKIP_TS_INSTALL=1 nvim --headless \
+    "+lua local ok, done = pcall(function() return require('nvim-treesitter').update():wait(600000) and require('configs.treesitter').install():wait(600000) end); if not ok then print(done) end; if not ok or not done then vim.cmd.cquit(1) end" \
+    +qa ||
     warn "Tree-sitter no terminó limpio; abre nvim y ejecuta :TSUpdate"
 
 # ── 5. Herramientas de Mason (LSP, formatters, linters, debuggers) ─

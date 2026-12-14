@@ -89,7 +89,7 @@ Cada una fue pedida, probada y aprobada por el dueño.
 
 Objetivo: 35-40 lenguajes sin solapamientos ni consumo en reposo: Rust, C, C++, Zig, Go, Python, Bash/Zsh, Lua, Ruby, JS, TS, HTML, CSS/Tailwind, JSX/TSX, Next.js, Vue, Svelte, SQL (MySQL/MariaDB/PostgreSQL), JSON, YAML, TOML, XML, CSV, Java, C#, Kotlin, Swift, Dart, Haskell, Elixir.
 
-- LSP vía ecosistema nativo (`vim.lsp.config`/`enable`), formatters en `conform.nvim`, linters en `nvim-lint`, parsers en `nvim-treesitter` (rama `master`). Cada herramienta se activa solo para su filetype.
+- LSP vía ecosistema nativo (`vim.lsp.config`/`enable`), formatters en `conform.nvim`, linters en `nvim-lint`, parsers en `nvim-treesitter` (rama `main`). Cada herramienta se activa solo para su filetype.
 - Antes de añadir un lenguaje, comprueba que su LSP/formatter/linter existe en Arch (`pacman -Ss`, AUR solo si no hay otra opción) y documenta la dependencia.
 
 ## 6. Flujo de trabajo obligatorio
@@ -105,7 +105,7 @@ Objetivo: 35-40 lenguajes sin solapamientos ni consumo en reposo: Rust, C, C++, 
 
 - Commits en **Conventional Commits** (`feat(blink): ...`, `fix(winbar): ...`, `chore: ...`), un cambio lógico por commit, cuerpo con el porqué.
 - Antes de commitear, revisa `git status -sb` y `git diff --stat`: que no se escapen cambios importantes ni archivos generados (`node_modules`, `graphify-out`, `repomix-output.xml` según `.gitignore`).
-- CI (`.github/workflows/ci.yml`) corre stylua, sintaxis, arranque headless, `tests/*_spec.lua`, markdownlint y ShellCheck sobre `bootstrap.sh`. Instala los parsers de prueba con `:TSInstallSync!`; si faltan en local, `tests/tag_errors_spec.lua` los salta y lo indica.
+- CI (`.github/workflows/ci.yml`) corre stylua, sintaxis, arranque headless, `tests/*_spec.lua`, markdownlint y ShellCheck sobre `bootstrap.sh`. Instala los parsers de prueba con la API `install(...):wait()`; si faltan en local, `tests/tag_errors_spec.lua` los salta y lo indica.
 - No hagas push sin que el dueño lo pida.
 
 ## 8. Pendientes conocidos

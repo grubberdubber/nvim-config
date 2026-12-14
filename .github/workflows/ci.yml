@@ -8,6 +8,8 @@ on:
 jobs:
   checks:
     runs-on: ubuntu-latest
+    env:
+      NVIM_SKIP_TS_INSTALL: "1"
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -52,10 +54,20 @@ jobs:
           grep -q "modules=true" startup.log
 
       - name: Install CLI tools
-        run: npm install -g tree-sitter-cli@0.25.10 markdownlint-cli2@0.24.1
+        run: |
+          set -o pipefail
+          mkdir -p "$RUNNER_TEMP/tree-sitter-bin"
+          curl -fsSL https://github.com/tree-sitter/tree-sitter/releases/download/v0.26.9/tree-sitter-linux-x64.gz |
+            gzip -d > "$RUNNER_TEMP/tree-sitter-bin/tree-sitter"
+          chmod +x "$RUNNER_TEMP/tree-sitter-bin/tree-sitter"
+          echo "$RUNNER_TEMP/tree-sitter-bin" >> "$GITHUB_PATH"
+          npm install -g markdownlint-cli2@0.24.1
 
       - name: Install test parsers
-        run: timeout 600 nvim --headless -u init.lua "+TSInstallSync! html xml tsx css" +qa
+        run: |
+          timeout 600 nvim --headless -u init.lua \
+            "+lua local ok, done = pcall(function() return require('nvim-treesitter').install({'html', 'xml', 'tsx', 'css', 'javascript', 'swift'}):wait(540000) end); if not ok then print(done) end; if not ok or not done then vim.cmd.cquit(1) end" \
+            +qa
 
       - name: Test suite
         run: |
