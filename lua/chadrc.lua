@@ -238,6 +238,9 @@ local function ensure_status_hl()
 
     -- Restore the original file-count color, but on the themed bar background.
     bar_set("WinBarCount", file_txt.fg or normal.fg)
+    -- Encoding and line ending only show when they are unusual, so they use
+    -- the theme's warning color.
+    bar_set("WinBarFileInfo", warn.fg or normal.fg)
     bar_set("WinBarIndent", blend_fg(line_nr.fg or comment.fg, normal.fg, 0.40))
     bar_set("WinBarDiagError", err.fg or normal.fg)
     bar_set("WinBarDiagWarn", warn.fg or normal.fg)
@@ -562,8 +565,31 @@ local function winbar_files_mode()
     return "%=" .. table.concat(parts, "%#WinBarFileSep# | ") .. "%="
 end
 
--- Right side of the winbar: indent style, diagnostics (numbers only) and
--- the file count for the folder.
+-- Right side of the winbar: indent style, an unusual encoding or line
+-- ending, diagnostics (numbers only) and the file count for the folder.
+
+-- The block stays empty for the normal case (UTF-8 and the first entry of
+-- 'fileformats'), and shows the industry names when it is not: "CRLF",
+-- "latin1" or "latin1 CRLF".
+local function winbar_file_info()
+    local encoding = vim.bo.fileencoding ~= "" and vim.bo.fileencoding or vim.o.encoding
+    local format = ({ unix = "LF", dos = "CRLF", mac = "CR" })[vim.bo.fileformat] or vim.bo.fileformat
+    local default_format = vim.bo.fileformat == (vim.opt.fileformats:get()[1] or "unix")
+    local default_encoding = encoding == vim.o.encoding
+    if default_format and default_encoding then
+        return ""
+    end
+
+    local parts = {}
+    if not default_encoding then
+        parts[#parts + 1] = encoding
+    end
+    if not default_format then
+        parts[#parts + 1] = format
+    end
+    return " %#WinBarFileInfo#" .. table.concat(parts, " ")
+end
+
 local function winbar_right_section()
     ensure_crumb_hl()
     local err = #vim.diagnostic.get(0, { severity = vim.diagnostic.severity.ERROR })
@@ -572,7 +598,7 @@ local function winbar_right_section()
 
     local width = vim.bo.shiftwidth ~= 0 and vim.bo.shiftwidth or vim.bo.tabstop
     local kind = vim.bo.expandtab and "Sp:" or "Tab:"
-    local str = " %#WinBarIndent# " .. kind .. width
+    local str = " %#WinBarIndent# " .. kind .. width .. winbar_file_info()
     if err > 0 then
         str = str .. " %#WinBarDiagError#" .. err
     end
