@@ -79,7 +79,11 @@ local function start(buf)
         return
     end
     vim.treesitter.start(buf, lang)
-    vim.bo[buf].indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
+    -- HTML and XML use the smart indentation hooks in autocmds.lua.
+    local ft = vim.bo[buf].filetype
+    if ft ~= "html" and ft ~= "xml" then
+        vim.bo[buf].indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
+    end
 end
 
 function M.install()
