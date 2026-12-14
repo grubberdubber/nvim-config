@@ -361,11 +361,12 @@ M.ui = {
                 local total_lines = vim.fn.line "$"
                 local percentage = math.floor((line / total_lines) * 100)
                 local root = vim.fn.fnamemodify(vim.fn.getcwd(), ":t")
-                return "%#St_pos# "
-                    .. percentage
-                    .. "%% 󰉋 "
+                -- Right side order: folder, percentage, position.
+                return "%#St_pos# 󰉋 "
                     .. root
                     .. "  "
+                    .. percentage
+                    .. "%%  "
                     .. line
                     .. ":"
                     .. col
