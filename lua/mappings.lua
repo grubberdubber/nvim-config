@@ -10,10 +10,22 @@ for _, mode in ipairs { "n", "i", "s" } do
     pcall(vim.keymap.del, mode, "<S-Tab>")
 end
 
-local map = vim.keymap.set
+-- NvChad keys that this config replaces or that shadow a longer prefix:
+--   <leader>n  toggles line numbers, already covered by <leader>un, and it
+--              swallowed <leader>nn / <leader>np (notes)
+--   <leader>ds fills the location list with diagnostics, already covered by
+--              the Trouble location list on <leader>tl
+for _, lhs in ipairs { "<leader>n", "<leader>ds" } do
+    pcall(vim.keymap.del, "n", lhs)
+end
+
+-- Every mapping in this file goes through the helper, which refuses a
+-- mapping without a description.
+local map = require("utils.keymap").map
 
 -- ── CORE ─────────────────────────────────────────────────────────
-map("n", ";", ":", { desc = "Command: enter command-line mode" })
+-- `;` keeps its native meaning: repeat the last f/t/F/T search. The
+-- command line is still one Shift away with `:`.
 map("i", "jk", "<ESC>", { desc = "Insert: exit to normal mode" })
 map("n", "<C-s>", "<cmd>w<CR>", { desc = "File: save" })
 map("i", "<C-s>", "<ESC><cmd>w<CR>", { desc = "File: save from insert mode" })
@@ -38,17 +50,17 @@ map("n", "<C-k>", "<C-w>k", { desc = "Window: focus above" })
 map("n", "<leader>x", "<cmd>bdelete<CR>", { desc = "Buffer: delete current" })
 
 -- ── LSP ──────────────────────────────────────────────────────────
+-- `gi` and `gR` keep their native meaning (last insertion point, Virtual
+-- Replace). Neovim 0.11 already maps the LSP actions on the `gr` prefix:
+-- grr references, gri implementation, grn rename, gra code action, gO symbols.
 map("n", "gd", vim.lsp.buf.definition, { desc = "LSP: go to definition" })
 map("n", "gD", vim.lsp.buf.declaration, { desc = "LSP: go to declaration" })
-map("n", "gR", vim.lsp.buf.references, { desc = "LSP: list references" })
-map("n", "gi", vim.lsp.buf.implementation, { desc = "LSP: go to implementation" })
 map("n", "K", vim.lsp.buf.hover, { desc = "LSP: hover documentation" })
 map("n", "<leader>rn", vim.lsp.buf.rename, { desc = "LSP: rename symbol" })
 map("n", "<leader>ca", vim.lsp.buf.code_action, { desc = "LSP: code actions" })
-map("n", "<leader>lf", vim.lsp.buf.format, { desc = "LSP: format file" })
 map("n", "[d", vim.diagnostic.goto_prev, { desc = "Diagnostics: previous" })
 map("n", "]d", vim.diagnostic.goto_next, { desc = "Diagnostics: next" })
-map("n", "<leader>df", vim.diagnostic.open_float, { desc = "Diagnostics: show float" })
+map("n", "<leader>xd", vim.diagnostic.open_float, { desc = "Diagnostics: show float" })
 
 -- ── HELP ────────────────────────────────────────────────────────
 map("n", "<leader>fk", "<cmd>Telescope keymaps<CR>", { desc = "Keymaps: search all with Telescope" })
@@ -79,9 +91,10 @@ map("v", "<leader>rs", function()
 end, { desc = "REPL: send selection" })
 
 -- ── DATABASES (VIM-DADBOD) ───────────────────────────────────────
-map("n", "<leader>db", "<cmd>DBUI<CR>", { desc = "Database: focus or open UI" })
-map("n", "<leader>dq", "<cmd>%DB<CR>", { desc = "Database: execute buffer" })
-map("v", "<leader>dq", ":'<,'>DB<CR>", { desc = "Database: execute selection" })
+-- `D` is the database group; `d` belongs to the debugger.
+map("n", "<leader>Db", "<cmd>DBUI<CR>", { desc = "Database: focus or open UI" })
+map("n", "<leader>Dq", "<cmd>%DB<CR>", { desc = "Database: execute buffer" })
+map("v", "<leader>Dq", ":'<,'>DB<CR>", { desc = "Database: execute selection" })
 
 -- ── TROUBLE (TRIAGE PANELS) ──────────────────────────────────────
 map(
@@ -134,7 +147,7 @@ end, { desc = "Debug: step out" })
 map("n", "<S-F5>", function()
     require("dap").terminate()
 end, { desc = "Debug: terminate session" })
-map("n", "<leader>B", function()
+map("n", "<leader>dB", function()
     require("dap").set_breakpoint(vim.fn.input "Breakpoint condition: ")
 end, { desc = "Debug: conditional breakpoint" })
 map("n", "<leader>du", function()
@@ -187,7 +200,9 @@ map("n", "[t", function()
 end, { desc = "TODO: previous comment" })
 
 -- ── RENAME CURRENT FILE WITHOUT A FILE MANAGER ───────────────────
-map("n", "<leader>rf", function()
+-- `c` is the code group (LazyVim convention), so `r` stays free for the REPL
+-- and the refactoring keys.
+map("n", "<leader>cR", function()
     local current_file = vim.fn.expand "%:p"
     if current_file == "" then
         vim.notify("No file open to rename.", vim.log.levels.WARN)
@@ -264,8 +279,9 @@ map("n", "<leader>Y", ":%y+<CR>", { desc = "Yank: whole buffer to system clipboa
 -- ── SCROLLING ────────────────────────────────────────────────────
 map("n", "<C-d>", "<C-d>zz", { desc = "Scroll: half page down (centered)" })
 map("n", "<C-u>", "<C-u>zz", { desc = "Scroll: half page up (centered)" })
-map("n", "<C-e>", "3<C-e>", { desc = "Scroll: down 3 lines" })
-map("n", "<C-y>", "3<C-y>", { desc = "Scroll: up 3 lines" })
+-- Three lines per press, but a count still wins: `5<C-e>` scrolls five.
+map("n", "<C-e>", "v:count == 0 ? '3<C-e>' : '<C-e>'", { expr = true, desc = "Scroll: down 3 lines" })
+map("n", "<C-y>", "v:count == 0 ? '3<C-y>' : '<C-y>'", { expr = true, desc = "Scroll: up 3 lines" })
 map("n", "n", "nzzzv", { desc = "Search: next match (centered)" })
 map("n", "N", "Nzzzv", { desc = "Search: previous match (centered)" })
 
@@ -314,12 +330,28 @@ map("n", "<C-Down>", function()
     smart_resize "down"
 end, { desc = "Resize: border down" })
 
--- ── TERMINAL IN THE MISSING DIRECTIONS ───────────────────────────
--- <A-h> bottom, <A-v> right and <A-i> float come from NvChad and stay as-is.
--- <A-j> and <A-k> keep their direction and their cwd; utils/terminal.lua only
--- adds hidden-but-alive shells, slot numbers and the remembered size.
+-- ── TERMINALS ────────────────────────────────────────────────────
+-- One manager for every split terminal: utils/terminal.lua keeps the shell
+-- alive when hidden, remembers the size per slot and numbers the slots.
+-- Slots: 1 left, 2 top, 3 bottom, 4 right. <A-i> keeps the NvChad float
+-- because a floating window is not a split and has no size to remember.
 local terminal = require "utils.terminal"
 terminal.setup()
+
+-- NvChad's own terminal keys are replaced by the slots above: two managers
+-- meant two sizes and two hidden-shell behaviours for the same job.
+for _, lhs in ipairs { "<leader>h", "<leader>v" } do
+    pcall(vim.keymap.del, "n", lhs)
+end
+pcall(vim.keymap.del, "t", "<C-x>") -- duplicate of <Esc> in terminal mode
+
+map({ "n", "t" }, "<A-h>", function()
+    terminal.toggle("bottom", 3)
+end, { desc = "Terminal: toggle bottom (repo root)" })
+
+map({ "n", "t" }, "<A-v>", function()
+    terminal.toggle("right", 4)
+end, { desc = "Terminal: toggle right (repo root)" })
 
 map({ "n", "t" }, "<A-j>", function()
     terminal.toggle("left", 1)
@@ -492,15 +524,8 @@ map("n", "zM", function()
 end, { desc = "Folds: close all" })
 
 -- ── REFACTORING (VISUAL SELECTION) ───────────────────────────────
-map("v", "<leader>rv", function()
-    require("refactoring").refactor "Extract Variable"
-end, { desc = "Refactor: extract variable" })
-map("v", "<leader>rF", function()
-    require("refactoring").refactor "Extract Function"
-end, { desc = "Refactor: extract function" })
-map("v", "<leader>ri", function()
-    require("refactoring").refactor "Inline Variable"
-end, { desc = "Refactor: inline variable" })
+-- <leader>rv, <leader>rF and <leader>ri are declared in the plugin spec
+-- (lua/plugins/init.lua) so lazy.nvim loads refactoring.nvim on first press.
 
 -- ── MULTI-CURSOR ─────────────────────────────────────────────────
 local mc = require "multicursor-nvim"
@@ -580,8 +605,5 @@ end, { desc = "Session: do not save on exit" })
 
 -- ── DASHBOARD ────────────────────────────────────────────────────
 map("n", "<leader>;", function()
-    require("dashboard").open()
-end, { desc = "Dashboard: open IDE home" })
-map("n", "<leader>D", function()
     require("dashboard").open()
 end, { desc = "Dashboard: open IDE home" })

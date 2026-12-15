@@ -28,12 +28,6 @@ local NODESC_ALLOWED = {
     "n|c",
     "n|g",
     "n|v",
-    "s|<Space>re",
-    "s|<Space>rf",
-    "v|<Space>re",
-    "v|<Space>rf",
-    "x|<Space>re",
-    "x|<Space>rf",
 }
 
 local function termcodes(lhs)
@@ -199,5 +193,17 @@ table.sort(wrong_desc)
 
 H.check("every mapping declared in mappings.lua is still active", #missing == 0, table.concat(missing, ", "))
 H.check("no later definition steals a mapping from mappings.lua", #wrong_desc == 0, table.concat(wrong_desc, " | "))
+
+-- ── HELPER ───────────────────────────────────────────────────────
+-- The helper is the guard that keeps a new mapping from reaching the config
+-- without a description.
+local keymap = require "utils.keymap"
+local ok_no_desc = pcall(keymap.map, "n", "<Plug>(no-desc)", "<cmd>echo<CR>", {})
+H.check("the helper refuses a mapping without desc", ok_no_desc == false)
+local ok_empty_desc = pcall(keymap.map, "n", "<Plug>(empty-desc)", "<cmd>echo<CR>", { desc = "" })
+H.check("the helper refuses an empty desc", ok_empty_desc == false)
+local ok_with_desc = pcall(keymap.map, "n", "<Plug>(with-desc)", "<cmd>echo<CR>", { desc = "Test: has a desc" })
+H.check("the helper accepts a mapping with desc", ok_with_desc == true)
+pcall(vim.keymap.del, "n", "<Plug>(with-desc)")
 
 H.finish()

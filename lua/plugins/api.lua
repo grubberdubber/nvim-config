@@ -71,15 +71,15 @@ return {
                     end
                     map("n", "<leader>Hr", "<cmd>HurlRunnerAt<CR>", "run request under the cursor")
                     map("v", "<leader>Hr", ":HurlRunner<CR>", "run selection")
-                    map("n", "<leader>Ha", "<cmd>HurlRunner<CR>", "ejecutar todo el archivo")
+                    map("n", "<leader>Ha", "<cmd>HurlRunner<CR>", "run the whole file")
                     map("n", "<leader>He", "<cmd>HurlRunnerToEntry<CR>", "run up to this request")
-                    map("n", "<leader>HE", "<cmd>HurlRunnerToEnd<CR>", "ejecutar desde esta hasta el final")
-                    map("n", "<leader>Hv", "<cmd>HurlVerbose<CR>", "modo verbose")
-                    map("n", "<leader>HV", "<cmd>HurlVeryVerbose<CR>", "modo muy verbose")
+                    map("n", "<leader>HE", "<cmd>HurlRunnerToEnd<CR>", "run from here to the end")
+                    map("n", "<leader>Hv", "<cmd>HurlVerbose<CR>", "verbose mode")
+                    map("n", "<leader>HV", "<cmd>HurlVeryVerbose<CR>", "very verbose mode")
                     map("n", "<leader>Hl", "<cmd>HurlShowLastResponse<CR>", "show last response")
-                    map("n", "<leader>Hm", "<cmd>HurlToggleMode<CR>", "alternar split/popup")
-                    map("n", "<leader>Hs", "<cmd>HurlSetVariable<CR>", "definir variable")
-                    map("n", "<leader>HM", "<cmd>HurlManageVariable<CR>", "ver/gestionar variables")
+                    map("n", "<leader>Hm", "<cmd>HurlToggleMode<CR>", "toggle split or popup")
+                    map("n", "<leader>Hs", "<cmd>HurlSetVariable<CR>", "set a variable")
+                    map("n", "<leader>HM", "<cmd>HurlManageVariable<CR>", "manage variables")
                 end,
             })
         end,

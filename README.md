@@ -262,7 +262,6 @@ fuzzy-searches it with Telescope, and `<leader>ch` opens NvChad's cheatsheet.
 
 | Key | Action |
 | --- | --- |
-| `;` | Enter command-line mode |
 | `-` | Open the parent directory with Oil |
 | `<C-s>` | Save the current file |
 | `<C-q>` | Close the current window |
@@ -294,12 +293,13 @@ fuzzy-searches it with Telescope, and `<leader>ch` opens NvChad's cheatsheet.
 | Key | Action |
 | --- | --- |
 | `gd` / `gD` | Go to definition / declaration |
-| `gR` / `gi` | References / implementation |
+| `grr` / `gri` | References / implementation (native `gr` prefix) |
+| `grn` / `gra` | Rename / code action (native `gr` prefix) |
 | `K` | Hover documentation |
 | `<leader>ca` | Code actions |
 | `<leader>rn` | Rename symbol |
-| `<leader>lf` | Format buffer through LSP |
 | `[d` / `]d` | Previous / next diagnostic |
+| `<leader>xd` | Show the diagnostic under the cursor |
 | `<leader>tt` | Toggle diagnostics in Trouble |
 | `<leader>ts` | Toggle document symbols |
 | `<leader>ui` | Toggle inlay hints for this buffer (off by default) |
@@ -314,10 +314,25 @@ fuzzy-searches it with Telescope, and `<leader>ch` opens NvChad's cheatsheet.
 | `F9` | Toggle breakpoint |
 | `F10` / `F11` / `F12` | Step over / into / out |
 | `Shift+F5` | Stop |
-| `<leader>B` | Conditional breakpoint |
+| `<leader>dB` | Conditional breakpoint |
 | `<leader>du` | Toggle debugger UI |
 | `<leader>Tt` / `<leader>Tl` | Rust: run the test under the cursor / rerun the last test |
 | `<leader>Td` / `<leader>Tr` | Rust: debug the target under the cursor / run a target |
+
+### Terminals and database
+
+Every split terminal goes through `lua/utils/terminal.lua`: the shell keeps
+running when the window is hidden, and each slot remembers its size. Slots:
+1 left, 2 top, 3 bottom, 4 right.
+
+| Key | Action |
+| --- | --- |
+| `<A-j>` / `<A-k>` | Toggle the left / top terminal |
+| `<A-h>` / `<A-v>` | Toggle the bottom / right terminal |
+| `<A-i>` | Toggle the floating terminal |
+| `<C-/>` | Toggle the last terminal (a count picks another slot) |
+| `<leader>wt{h,j,k,l}` | Toggle the terminal in that direction |
+| `<leader>Db` / `<leader>Dq` | Database UI / run the buffer or the selection |
 
 ## Themes
 

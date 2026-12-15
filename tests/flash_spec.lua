@@ -103,7 +103,6 @@ H.check("visual S is still nvim-surround after flash loads", map("x", "S").rhs =
 
 -- ── THE OTHER PLUGINS KEEP THEIR KEYS ────────────────────────────
 local kept = {
-    { mode = "n", lhs = ";", rhs = ":" },
     { mode = "n", lhs = "<C-s>", rhs = "<cmd>w<CR>" },
     { mode = "v", lhs = "<leader>rv" },
     { mode = "n", lhs = "<leader>mj" },
@@ -119,6 +118,9 @@ for _, entry in ipairs(kept) do
     end
 end
 H.check("the existing keys keep their owner and desc", #broken == 0, table.concat(broken, ", "))
+
+-- `;` repeats the last f/t/F/T search, so the config must leave it alone.
+H.check("`;` keeps its native meaning", vim.tbl_isempty(map("n", ";")))
 
 local native = { { "n", "f" }, { "n", "t" }, { "n", "F" }, { "n", "T" }, { "n", "," } }
 local stolen = {}

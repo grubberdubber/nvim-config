@@ -74,7 +74,7 @@ local plugins = {
         "uga-rosa/ccc.nvim",
         cmd = { "CccPick", "CccConvert" },
         keys = {
-            { "<leader>cp", "<cmd>CccPick<cr>", desc = "Selector de Color Visual" },
+            { "<leader>cp", "<cmd>CccPick<cr>", desc = "Color: pick a color" },
         },
         config = function()
             require("ccc").setup {
@@ -486,7 +486,32 @@ local plugins = {
         event = "VeryLazy",
         -- Fixed delay. which-key 3.17 accepts `delay` and does not inherit
         -- 'timeoutlen', so changing jk's timeout cannot hide the popup.
-        opts = { preset = "modern", delay = 300 },
+        opts = {
+            preset = "modern",
+            delay = 300,
+            -- One label per <leader> prefix, so the popup names the theme of
+            -- the group instead of listing loose keys.
+            spec = {
+                { "<leader>a", group = "AI" },
+                { "<leader>c", group = "Code" },
+                { "<leader>d", group = "Debug" },
+                { "<leader>D", group = "Database" },
+                { "<leader>f", group = "Find" },
+                { "<leader>g", group = "Git" },
+                { "<leader>h", group = "Harpoon" },
+                { "<leader>H", group = "Hurl" },
+                { "<leader>l", group = "LaTeX" },
+                { "<leader>m", group = "Multi-cursor" },
+                { "<leader>n", group = "Notes" },
+                { "<leader>P", group = "Sessions" },
+                { "<leader>r", group = "REPL and refactor" },
+                { "<leader>s", group = "Search and symbols" },
+                { "<leader>t", group = "Trouble" },
+                { "<leader>u", group = "UI" },
+                { "<leader>w", group = "Windows and terminals" },
+                { "<leader>x", group = "Diagnostics" },
+            },
+        },
     },
 
     {
@@ -517,7 +542,7 @@ local plugins = {
                         gs.next_hunk()
                     end)
                     return "<Ignore>"
-                end, "Git: Siguiente hunk")
+                end, "Git: next hunk")
 
                 bmap("n", "[c", function()
                     if vim.wo.diff then
@@ -527,7 +552,7 @@ local plugins = {
                         gs.prev_hunk()
                     end)
                     return "<Ignore>"
-                end, "Git: Hunk anterior")
+                end, "Git: previous hunk")
 
                 bmap("n", "<leader>ph", gs.preview_hunk, "Git: Preview hunk")
                 bmap("n", "<leader>gs", gs.stage_hunk, "Git: Stage hunk")
@@ -645,11 +670,38 @@ local plugins = {
     },
 
     -- ── REFACTORING (extract variable/function with real scope) ──────
+    -- The keys live here, next to the plugin, so lazy.nvim loads it on the
+    -- first press and which-key shows a label before that.
     {
         "ThePrimeagen/refactoring.nvim",
         dependencies = { "nvim-lua/plenary.nvim", "nvim-treesitter/nvim-treesitter" },
         cmd = { "Refactor" },
-        keys = { { "<leader>re", mode = "v" }, { "<leader>rf", mode = "v" } },
+        keys = {
+            {
+                "<leader>rv",
+                mode = "v",
+                function()
+                    require("refactoring").refactor "Extract Variable"
+                end,
+                desc = "Refactor: extract variable",
+            },
+            {
+                "<leader>rF",
+                mode = "v",
+                function()
+                    require("refactoring").refactor "Extract Function"
+                end,
+                desc = "Refactor: extract function",
+            },
+            {
+                "<leader>ri",
+                mode = "v",
+                function()
+                    require("refactoring").refactor "Inline Variable"
+                end,
+                desc = "Refactor: inline variable",
+            },
+        },
         opts = {},
     },
 
