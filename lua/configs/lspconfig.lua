@@ -4,16 +4,37 @@ local on_attach = nvchad_lsp.on_attach
 local on_init = nvchad_lsp.on_init
 local capabilities = require("blink.cmp").get_lsp_capabilities(nvchad_lsp.capabilities)
 
--- Inlay hints and code lens are opt-in per client: only servers that
--- advertise the capability get them, and the UI toggles can still turn
--- them off per buffer.
-local function attach_extras(client, bufnr)
-    -- ts_ls reports inlay-hint support in Vue buffers but rejects the
-    -- request; it is only a forwarder there, so leave hints to vue_ls.
-    local vue_buffer = vim.bo[bufnr].filetype == "vue"
-    if not vue_buffer and client.name ~= "ts_ls" and client:supports_method("textDocument/inlayHint", bufnr) then
-        vim.lsp.inlay_hint.enable(true, { bufnr = bufnr })
+-- Neovim draws a code lens on a virtual line above its row, padded to the
+-- column of the lens range. Servers point that range at the symbol name, so
+-- the lens floats far to the right of the line. Move the range to the
+-- indentation of that line so the lens lines up with the code it belongs to.
+local function align_codelens()
+    pcall(require, "vim.lsp.codelens")
+    local provider = require("vim.lsp._capability").all.codelens
+    if not provider or provider._align_indent then
+        return
     end
+    provider._align_indent = true
+    local handler = provider.handler
+    function provider:handler(err, result, ctx)
+        if not err and type(result) == "table" and ctx.bufnr then
+            for _, lens in ipairs(result) do
+                local row = lens.range.start.line
+                local line = vim.api.nvim_buf_get_lines(ctx.bufnr, row, row + 1, false)[1]
+                if line then
+                    lens.range.start.character = #(line:match "^%s*" or "")
+                end
+            end
+        end
+        return handler(self, err, result, ctx)
+    end
+end
+align_codelens()
+
+-- Code lens is on for every client that advertises it. Inlay hints stay
+-- off by default to keep the lines readable; <leader>ui turns them on per
+-- buffer when needed.
+local function attach_extras(client, bufnr)
     if client:supports_method("textDocument/codeLens", bufnr) then
         -- enable() also refreshes in Neovim 0.12; refresh() is deprecated.
         vim.lsp.codelens.enable(true, { bufnr = bufnr })

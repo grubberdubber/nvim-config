@@ -262,14 +262,35 @@ end
 
 -- ── OPEN / HIDE ──────────────────────────────────────────────────
 
----Create the shell in its slot buffer.
+---Command stored for a slot, in the form used to compare it. A slot without
+---one runs a shell.
+---@param cmd string|string[] a command line or an argument list
+---@return string
+function M.command_text(cmd)
+    if type(cmd) == "table" then
+        return table.concat(cmd, " ")
+    end
+    return tostring(cmd)
+end
+
+---Does this buffer already run that command?
 ---@param buf integer
-local function start_shell(buf)
+---@param cmd string|string[]
+---@return boolean
+function M.buffer_runs(buf, cmd)
+    local stored = vim.b[buf].term_cmd
+    return stored ~= nil and stored == M.command_text(cmd)
+end
+
+---Start the slot program: the stored command, else the shell.
+---@param buf integer
+local function start_program(buf)
     if vim.bo[buf].buftype == "terminal" then
         return
     end
+    local cmd = vim.b[buf].term_cmd or M.shell()
     vim.api.nvim_buf_call(buf, function()
-        vim.fn.termopen(M.shell(), { cwd = M.cwd() })
+        vim.fn.termopen(cmd, { cwd = M.cwd() })
     end)
 end
 
@@ -295,7 +316,7 @@ local function show(slot, dir)
 
     local win = vim.api.nvim_get_current_win()
     vim.api.nvim_win_set_buf(win, buf)
-    start_shell(buf)
+    start_program(buf)
 
     M.apply_window_options(win)
     M.resize(win, dir, M.remembered_size(slot))
@@ -314,6 +335,98 @@ local function hide(win)
         return false
     end
     pcall(vim.api.nvim_win_close, win, false)
+    return true
+end
+
+-- ── PROGRAMS IN A SLOT ─────────────────────────────────────────
+-- A slot normally runs a shell. A serial monitor or a log follower is also a
+-- long-running program that wants a window, so `run` starts it in the slot and
+-- keeps one buffer per command: the same command reopens the same output, and
+-- a different one replaces it.
+
+---Stop a slot for real: close its window and delete its buffer, killing the
+---program. Used before another one needs the same device or port.
+---@param slot integer
+---@return boolean stopped
+function M.stop(slot)
+    slot = M.slot_from(slot)
+    local buf = M.buf_for(slot)
+    if not buf then
+        return false
+    end
+
+    local win = vim.fn.bufwinid(buf)
+    if win ~= -1 and #vim.api.nvim_tabpage_list_wins(0) > 1 then
+        pcall(vim.api.nvim_win_close, win, true)
+    end
+    M.forget_slot(slot)
+
+    -- A job cannot be killed from its own callback; delete on the next tick.
+    vim.schedule(function()
+        if vim.api.nvim_buf_is_valid(buf) then
+            pcall(vim.api.nvim_buf_delete, buf, { force = true })
+        end
+    end)
+    return true
+end
+
+---Run a command in a slot and show it.
+---@param slot integer
+---@param cmd string|string[]
+---@param dir string|nil direction for a new window
+---@return integer win
+function M.run(slot, cmd, dir)
+    slot = M.slot_from(slot)
+    local text = M.command_text(cmd)
+
+    local buf = M.buf_for(slot)
+    if buf and vim.b[buf].term_cmd ~= text then
+        -- The slot holds another program: it is not wanted any more.
+        M.stop(slot)
+        buf = nil
+    end
+
+    if not buf then
+        buf = vim.api.nvim_create_buf(false, true)
+        vim.bo[buf].bufhidden = "hide"
+        vim.bo[buf].swapfile = false
+        vim.b[buf].term_slot = slot
+        vim.b[buf].term_cmd = text
+        M.slots[slot] = buf
+    end
+
+    local win = vim.fn.bufwinid(buf)
+    if win ~= -1 then
+        vim.api.nvim_set_current_win(win)
+        return win
+    end
+
+    local chosen = M.valid_dir(dir) and dir or M.remembered_dir(slot)
+    local shown = show(slot, chosen)
+    M.remember(slot, shown)
+    return shown
+end
+
+---Open, hide or restart a command in a slot with the same key.
+---@param slot integer
+---@param cmd string|string[]
+---@param dir string|nil
+---@return boolean visible
+function M.toggle_command(slot, cmd, dir)
+    slot = M.slot_from(slot)
+
+    local buf = M.buf_for(slot)
+    if buf and M.buffer_runs(buf, cmd) then
+        local win = vim.fn.bufwinid(buf)
+        if win ~= -1 then
+            M.remember(slot, win)
+            return not hide(win)
+        end
+        M.run(slot, cmd, dir)
+        return true
+    end
+
+    M.run(slot, cmd, dir)
     return true
 end
 

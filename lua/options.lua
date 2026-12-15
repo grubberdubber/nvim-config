@@ -2,7 +2,26 @@ require "nvchad.options"
 
 local o = vim.o
 local opt = vim.opt
-vim.g.editorconfig = false
+
+-- Blend two 0xRRGGBB colors: t=0 -> a, t=1 -> b.
+local function mix(a, b, t)
+    local function ch(c, s)
+        return math.floor(c / s) % 256
+    end
+    local function lerp(x, y)
+        return math.floor(x + (y - x) * t + 0.5)
+    end
+    return lerp(ch(a, 65536), ch(b, 65536)) * 65536 + lerp(ch(a, 256), ch(b, 256)) * 256 + lerp(ch(a, 1), ch(b, 1))
+end
+
+-- EditorConfig stays on (Neovim applies .editorconfig by itself). autocmds.lua
+-- makes the CSS and HTML indentation yield to it.
+
+-- ── SPELLING ─────────────────────────────────────────────────────
+-- Spanish prose with English identifiers. "camel" keeps camelCase and acronyms
+-- out of the list. The checker is only switched on for prose filetypes.
+opt.spelllang = { "es", "en" }
+opt.spelloptions = "camel"
 
 -- ── LINE NUMBERS AND VISUAL SETTINGS ─────────────────────────────
 o.number = true
@@ -14,12 +33,24 @@ o.cursorlineopt = "both"
 local function apply_custom_colors()
     -- Base UI
     vim.api.nvim_set_hl(0, "Comment", { fg = "#6272a4", italic = true, bold = false })
-    vim.api.nvim_set_hl(0, "NonText", { fg = "#4b5263" })
 
     -- Split boundaries are structural, not a third statusline. Keep their
     -- glyph but use the editor background so a new terminal/DAP/Aerial window
     -- does not paint a full-width statusline strip between panes.
     local normal = vim.api.nvim_get_hl(0, { name = "Normal", link = false })
+    -- Indent guides, whitespace dots and the active-scope guide: three
+    -- separate opacity levels of the editor foreground over the background.
+    -- 15% is barely visible, 25% marks the blanks, 40% singles out the block
+    -- where the cursor is.
+    if normal.fg and normal.bg then
+        local function translucency(percent)
+            return mix(normal.bg, normal.fg, percent)
+        end
+        vim.api.nvim_set_hl(0, "IblIndentOpaque", { fg = translucency(0.15) })
+        vim.api.nvim_set_hl(0, "Whitespace", { fg = translucency(0.25) })
+        vim.api.nvim_set_hl(0, "NonText", { fg = translucency(0.25) })
+        vim.api.nvim_set_hl(0, "IblScope", { fg = translucency(0.40) })
+    end
     -- The current line number must stay readable in every mode. Derive it
     -- from the theme's body text instead of hardcoding a hex value.
     vim.api.nvim_set_hl(0, "CursorLineNr", { fg = normal.fg, bg = "NONE" })
@@ -34,11 +65,14 @@ local function apply_custom_colors()
     -- muted comment color so it no longer flashes magenta over a selection.
     vim.api.nvim_set_hl(0, "AvanteInlineHint", { link = "Comment", force = true })
 
-    -- Diagnostic palette
-    local err = "#ff7a93"
-    local warn = "#ffc27d"
-    local info = "#78dce8"
-    local hint = "#a9b1d6"
+    -- Diagnostic palette from one shared module, so the virtual text, the
+    -- underline and the winbar counter never show two colors for a level.
+    local diag = require "configs.diagnostic_palette"
+    local err, warn, info, hint = diag.error, diag.warn, diag.info, diag.hint
+    vim.api.nvim_set_hl(0, "DiagnosticError", { fg = err })
+    vim.api.nvim_set_hl(0, "DiagnosticWarn", { fg = warn })
+    vim.api.nvim_set_hl(0, "DiagnosticInfo", { fg = info })
+    vim.api.nvim_set_hl(0, "DiagnosticHint", { fg = hint })
 
     vim.api.nvim_set_hl(0, "DiagnosticVirtualTextError", { fg = err, bg = "NONE", bold = true })
     vim.api.nvim_set_hl(0, "DiagnosticVirtualTextWarn", { fg = warn, bg = "NONE", bold = true })
@@ -48,7 +82,9 @@ local function apply_custom_colors()
     vim.api.nvim_set_hl(0, "DiagnosticUnderlineError", { undercurl = true, sp = err })
     vim.api.nvim_set_hl(0, "DiagnosticUnderlineWarn", { undercurl = true, sp = warn })
     vim.api.nvim_set_hl(0, "DiagnosticUnderlineInfo", { undercurl = true, sp = info })
-    vim.api.nvim_set_hl(0, "DiagnosticUnderlineHint", { undercurl = true, sp = hint })
+    -- "Unnecessary" hints (unused locals, functions, imports) are dimmed text
+    -- only: no italic, no squiggle, so they never compete with real errors.
+    vim.api.nvim_set_hl(0, "DiagnosticUnnecessary", { fg = "#6272a4" })
     vim.api.nvim_set_hl(0, "Error", { fg = err, bg = "NONE", bold = true })
 
     -- Pin blink.cmp colors to the NvChad palette
@@ -64,9 +100,18 @@ end
 -- 1. Apply on startup
 apply_custom_colors()
 
--- 2. Re-apply when the theme changes
+-- 2. Re-apply when the theme changes. NvChad also fires its own
+-- NvThemeReload event, and base46 repaints the diagnostic groups on a theme
+-- switch, so both events must restore the shared diagnostic palette.
+local color_group = vim.api.nvim_create_augroup("CustomColors", { clear = true })
 vim.api.nvim_create_autocmd("ColorScheme", {
+    group = color_group,
     pattern = "*",
+    callback = apply_custom_colors,
+})
+vim.api.nvim_create_autocmd("User", {
+    group = color_group,
+    pattern = "NvThemeReload",
     callback = apply_custom_colors,
 })
 
@@ -109,7 +154,8 @@ vim.opt.fillchars = fillchars
 vim.diagnostic.config {
     virtual_text = { prefix = "● ", spacing = 4 },
     signs = false,
-    underline = true,
+    -- Only warn and error get an underline; hints already show virtual text.
+    underline = { severity = { min = vim.diagnostic.severity.WARN } },
     update_in_insert = false,
     severity_sort = true,
     float = { border = "rounded" },
@@ -138,7 +184,8 @@ o.ignorecase = true
 o.smartcase = true
 -- Search count is rendered in the bottom HUD, not by the native message row.
 opt.shortmess:append "S"
-o.scrolloff = 8
+o.scrolloff = 3 -- Keep the cursor on its screen row when a split shrinks the window.
+o.splitkeep = "topline" -- Opening a split below must not scroll the existing window.
 o.signcolumn = "auto:2"
 o.updatetime = 250
 o.timeoutlen = 300 -- jk exits fast; which-key has its own delay, not this value

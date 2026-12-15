@@ -1,0 +1,22 @@
+{
+  "Arduino skeleton": {
+    "prefix": "ino",
+    "body": ["void setup() {", "\t$1", "}", "", "void loop() {", "\t$0", "}"],
+    "description": "setup() and loop() for a new sketch"
+  },
+  "Serial begin": {
+    "prefix": "ser",
+    "body": ["Serial.begin(${1:9600});", "$0"],
+    "description": "Start the serial port at the given baud rate"
+  },
+  "Serial print line": {
+    "prefix": "sprint",
+    "body": ["Serial.println(${1:value});", "$0"],
+    "description": "Print a value and a newline to the serial port"
+  },
+  "Pin mode": {
+    "prefix": "pmode",
+    "body": ["pinMode(${1:LED_BUILTIN}, ${2|OUTPUT,INPUT,INPUT_PULLUP|});", "$0"],
+    "description": "Configure a pin"
+  }
+}

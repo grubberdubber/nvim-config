@@ -242,14 +242,16 @@ map("n", "<leader>o", function()
     end
 end, { desc = "Aerial: focus or open outline" })
 
-map("n", "[s", function()
+-- ]s and [s stay native: they jump between misspelled words whenever `spell`
+-- is on. The outline navigation moved to ]o and [o (o for outline).
+map("n", "[o", function()
     local ok, aerial = pcall(require, "aerial")
     if ok then
         aerial.prev()
     end
 end, { desc = "Aerial: previous symbol" })
 
-map("n", "]s", function()
+map("n", "]o", function()
     local ok, aerial = pcall(require, "aerial")
     if ok then
         aerial.next()

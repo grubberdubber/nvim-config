@@ -109,7 +109,11 @@ arduino-cli core install arduino:avr
 
 Inside a sketch, use `:ArduinoChooseBoard`, `:ArduinoChoosePort`,
 `:ArduinoVerify`, `:ArduinoUpload` and `:ArduinoSerial` (or
-`:ArduinoUploadAndSerial`). PlatformIO projects need no wrapper: generate
+`:ArduinoUploadAndSerial`). `:ArduinoMonitor [port] [baud]` opens
+`arduino-cli monitor` in terminal slot 3, so it hides and comes back instead of
+dying; `:ArduinoUpload` closes it first, because the serial port belongs to one
+program at a time. The port comes from the arguments, then `sketch.yaml`
+(`default_port`), then vim-arduino's settings. PlatformIO projects need no wrapper: generate
 `compile_commands.json` with `pio run -t compiledb` and clangd will use it.
 
 Verify the installation:
@@ -127,10 +131,10 @@ nvim --headless "+checkhealth" +qa
 | --- | --- |
 | **Editing** | Treesitter highlighting, text objects, nvim-ufo folding, sticky context, surround, autotag, multicursor, context-aware comments, refactoring and treesj |
 | **Tasks** | Overseer for running build/test tasks and inspecting their output |
-| **Navigation** | Telescope with `fzf-native`, Oil, Harpoon, nvim-tree, grug-far, project-wide TODO search and Telescope undo history |
+| **Navigation** | Telescope with `fzf-native`, Oil, Harpoon, nvim-tree, grug-far, project-wide TODO search, Telescope undo history and flash.nvim jumps |
 | **Completion** | blink.cmp (LSP, path, snippets, buffer) plus custom CSS-selector, HTML-value, Dadbod, SQL-admin and emoji sources |
 | **AI** | Minuet inline suggestions on demand through NVIDIA NIM; Avante for agentic edits with NVIDIA NIM or OpenRouter |
-| **LSP** | Native `vim.lsp.config` / `vim.lsp.enable`, inlay hints and code lens per client |
+| **LSP** | Native `vim.lsp.config` / `vim.lsp.enable`, code lens per client and inlay hints off by default (`<leader>ui`) |
 | **Formatting** | conform.nvim on save with per-filetype chains and LSP fallback |
 | **Linting** | nvim-lint with Ruff, ShellCheck, Hadolint, Yamllint, Stylelint, SQLFluff, RuboCop, HLint and markdownlint-cli2 |
 | **Debugging** | nvim-dap, DAP UI and virtual text; Python, C, C++, Rust, Go, Java and Node adapters |
@@ -139,7 +143,7 @@ nvim --headless "+checkhealth" +qa
 | **Markdown** | render-markdown.nvim, Markdown preview with Mermaid/KaTeX, Marksman, Prettier, markdownlint-cli2 and Harper |
 | **Git** | Gitsigns, Diffview and Lazygit |
 | **Testing** | Rust tests, runnables and debuggables through rustaceanvim and `cargo-nextest` |
-| **Embedded** | `vim-arduino` for build, upload and serial monitor; official `arduino-language-server` for `.ino` completion and diagnostics |
+| **Embedded** | `vim-arduino` for build and upload, `:ArduinoMonitor` in a terminal slot for the serial port, and the official `arduino-language-server` for `.ino` completion and diagnostics |
 | **UI** | Breadcrumb winbar, single statusline, bottom search/selection HUD, Trouble, Aerial, Zen mode and custom themes |
 
 ### Completion and AI
@@ -169,6 +173,15 @@ two letters after the colon (`:sm`), and completed `:shortcode:` values are
 converted to their emoji. CSS selectors, HTML values, Dadbod records and SQL
 administration objects come from local sources in `lua/configs/`.
 
+Own snippets live in `snippets/` in VS Code JSON format (`snippets/arduino.json`
+for `.ino` files, `all.json` for every filetype). blink's snippets source reads
+that folder by default, next to friendly-snippets.
+
+Indentation follows the project: Neovim's built-in EditorConfig support is on,
+and the CSS/HTML defaults step aside when a `.editorconfig` declares the width.
+The spell checker (`spelllang = es,en`, `spelloptions = camel`) turns on only in
+prose filetypes: markdown, gitcommit, text, tex, rst and asciidoc.
+
 ### Dashboard
 
 The start screen is a self-contained module rather than a wrapper around a
@@ -189,7 +202,7 @@ disabled on the dashboard and restored when a file opens.
 ### Status bars and HUD
 
 The statusline shows only mode, file, Git and position. The winbar shows the
-language icon, indent style (`Sp:N`/`Tab:N`), unlabeled diagnostic counts and the
+language icon, indent style (`Sp:N`/`Tab:N`), diagnostic counts, each with a severity icon and the
 number of open file buffers. Search progress (`[3/7]`) and visual selection size
 (`3 lines, 51 chars`) live in the command-line row below the bars and are
 restored after `:` commands, `:w` or `:Lazy`.
@@ -223,7 +236,8 @@ Flutter/Dart uses flutter-tools.nvim when the SDK is in `PATH`.
 ├── ftplugin/                  # per-language overrides (jdtls, ...)
 ├── assets/                    # screenshots used by this README
 ├── scripts/contrast_audit.lua # WCAG contrast report for the active theme
-├── tests/                     # headless suites (dashboard, completion, tags, saves, Mason)
+├── snippets/                  # own VS Code snippets (all.json, <filetype>.json)
+├── tests/                     # headless suites (dashboard, completion, tags, saves, Mason, Arduino)
 └── lua/
     ├── chadrc.lua             # theme, statusline, winbar, global highlights
     ├── mappings.lua           # global keymaps
@@ -253,6 +267,12 @@ fuzzy-searches it with Telescope, and `<leader>ch` opens NvChad's cheatsheet.
 | `<C-s>` | Save the current file |
 | `<C-q>` | Close the current window |
 | `]b` / `[b` | Next / previous buffer |
+| `]o` / `[o` | Aerial: next / previous symbol (`]s` and `[s` stay native for misspelled words) |
+| `s` | Flash: label every visible match and jump to one (`n`, `x`, `o`) |
+| `S` | Flash: select a Treesitter node (`n`, `o`; visual `S` stays with surround) |
+| `r` / `R` | Flash: remote operator / Treesitter search (`o`; `R` also `x`) |
+| `<leader>j` | Flash: same jump, on a leader key |
+| `<C-s>` | Flash: toggle labels while typing a search (command-line mode; normal mode saves) |
 | `<C-^>` | Toggle to the alternate buffer |
 | `q` | Close auxiliary panels (Trouble, Aerial, Avante, Diffview, ...) |
 
@@ -282,7 +302,7 @@ fuzzy-searches it with Telescope, and `<leader>ch` opens NvChad's cheatsheet.
 | `[d` / `]d` | Previous / next diagnostic |
 | `<leader>tt` | Toggle diagnostics in Trouble |
 | `<leader>ts` | Toggle document symbols |
-| `<leader>ui` | Toggle inlay hints |
+| `<leader>ui` | Toggle inlay hints for this buffer (off by default) |
 | `<leader>uC` | Toggle code lens |
 | `<leader>uh` | Toggle Harper grammar checker |
 
@@ -346,7 +366,7 @@ sort -k2 -rn /tmp/startup.log | head -20
 
 ## Validation
 
-The repository ships thirteen headless suites plus a Lua syntax and formatting
+The repository ships fifteen headless suites plus a Lua syntax and formatting
 check, all run in CI:
 
 ```bash
@@ -361,8 +381,8 @@ The suites cover dashboard layout and state, per-language class/id detection,
 malformed-tag ranges (HTML, XML, JSX and SVG), the save-time cleanup rules, the
 Mason executable-bit fixer, the language tooling matrix (formatters, linters and
 LSP configs), the terminal slots, the key map (a key without a description or a
-mapping stolen by a later definition fails the run), the startup budget and the
-health module. CI also lints the Markdown docs and runs ShellCheck on
+mapping stolen by a later definition fails the run), the startup budget, the
+EditorConfig indentation, the Arduino monitor settings and the health module. CI also lints the Markdown docs and runs ShellCheck on
 `bootstrap.sh`. For a full health check:
 
 ```bash

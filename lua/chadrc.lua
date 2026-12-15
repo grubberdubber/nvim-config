@@ -1,8 +1,12 @@
 ---@type ChadrcConfig
 local M = {}
 
+-- Diagnostic colors live in one module so the virtual text, the underline
+-- and the winbar counters always show the same color per severity.
+local diag = require "configs.diagnostic_palette"
+
 M.base46 = {
-    theme = "oxocarbon", -- Switched automatically by the theme picker
+    theme = "fluorodark", -- Switched automatically by the theme picker
     hl_override = {
         -- Both bars use the theme's panel tone (base46 one_bg) and are
         -- normalized to one readable range in ensure_status_hl. The breadcrumb
@@ -12,15 +16,6 @@ M.base46 = {
         WinBarNC = { bg = "darker_black" },
         StatusLine = { bg = "statusline_bg" },
         StatusLineNC = { bg = "darker_black" },
-
-        -- ── CONTRAST FOR LSP VIRTUAL TEXT ──
-        -- Errors: soft, bright salmon red (highly legible)
-        DiagnosticVirtualTextError = { fg = "#ff7a93", bg = "NONE", italic = true },
-        -- Warnings: light warm gold
-        DiagnosticVirtualTextWarn = { fg = "#ffc27d", bg = "NONE", italic = true },
-        -- Info and hints: visible cyan and light grey
-        DiagnosticVirtualTextInfo = { fg = "#78dce8", bg = "NONE", italic = true },
-        DiagnosticVirtualTextHint = { fg = "#a9b1d6", bg = "NONE", italic = true },
     },
     -- ── NATIVE BLINK.CMP FIXES FROM NVCHAD STARTUP ──
 
@@ -105,6 +100,21 @@ local function blend_fg(a, b, t)
     return a or b
 end
 
+-- Palette entry from the active theme: base46 exposes base_30 for every
+-- theme, custom or built-in, so the bars never need a hardcoded hex.
+local function palette(name)
+    local ok, base46 = pcall(require, "base46")
+    if not ok or type(base46.get_theme_tb) ~= "function" then
+        return nil
+    end
+    local ok_tb, base_30 = pcall(base46.get_theme_tb, "base_30")
+    local value = ok_tb and type(base_30) == "table" and base_30[name] or nil
+    if type(value) ~= "string" then
+        return nil
+    end
+    return tonumber((value:gsub("#", "")), 16)
+end
+
 local function luminance(color)
     if not color then
         return 0
@@ -167,8 +177,6 @@ local function ensure_status_hl()
     local line_nr = get_hl "LineNr"
     local pmenu = get_hl "Pmenu"
     local warn = get_hl "DiagnosticWarn"
-    local info = get_hl "DiagnosticInfo"
-    local hint = get_hl "DiagnosticHint"
     local err = get_hl "DiagnosticError"
     local file = get_hl "St_file"
     local file_txt = get_hl "St_file_txt"
@@ -177,6 +185,7 @@ local function ensure_status_hl()
     local lsp_info = get_hl "St_lspInfo"
     local lsp_warn = get_hl "St_lspWarning"
     local lsp_err = get_hl "St_lspError"
+    local purple = palette "purple"
     local panel_bg = pmenu.bg or status.bg or bar.bg
     local bar_bg = themed_bar_bg(panel_bg, normal.fg, normal.bg) or panel_bg
     local bg = bar_bg
@@ -188,8 +197,6 @@ local function ensure_status_hl()
         line_nr.fg or -1,
         pmenu.bg or -1,
         warn.fg or -1,
-        info.fg or -1,
-        hint.fg or -1,
         err.fg or -1,
         file.fg or -1,
         file_txt.fg or -1,
@@ -198,6 +205,7 @@ local function ensure_status_hl()
         lsp_info.fg or -1,
         lsp_warn.fg or -1,
         lsp_err.fg or -1,
+        purple or -1,
     }, ":")
     if key == status_hl_key then
         return
@@ -236,16 +244,21 @@ local function ensure_status_hl()
         vim.api.nvim_set_hl(0, name, { fg = fg, bg = bar_bg })
     end
 
-    -- Restore the original file-count color, but on the themed bar background.
-    bar_set("WinBarCount", file_txt.fg or normal.fg)
-    -- Encoding and line ending only show when they are unusual, so they use
-    -- the theme's warning color.
-    bar_set("WinBarFileInfo", warn.fg or normal.fg)
-    bar_set("WinBarIndent", blend_fg(line_nr.fg or comment.fg, normal.fg, 0.40))
-    bar_set("WinBarDiagError", err.fg or normal.fg)
-    bar_set("WinBarDiagWarn", warn.fg or normal.fg)
-    bar_set("WinBarDiagInfo", info.fg or normal.fg)
-    bar_set("WinBarDiagHint", hint.fg or normal.fg)
+    -- Indent style and file count are constant data, not events: one neutral
+    -- grey (the comment tone, darkened or lightened) keeps them quiet. The
+    -- count stays one step brighter than the indent label.
+    bar_set("WinBarIndent", blend_fg(comment.fg or normal.fg, bg, 0.30))
+    bar_set("WinBarCount", blend_fg(comment.fg or normal.fg, normal.fg, 0.45))
+    -- Encoding and line ending only show when they are unusual, so they keep a
+    -- pale magenta from the theme's purple: visible, never alarming.
+    bar_set("WinBarFileInfo", blend_fg(purple or warn.fg or normal.fg, normal.fg, 0.45))
+    -- Every counter takes the exact diagnostic color of its level, the same
+    -- one the virtual text and the underline use. Both hexes come from
+    -- configs/diagnostic_palette.lua, not from the theme.
+    bar_set("WinBarDiagError", diag.error)
+    bar_set("WinBarDiagWarn", diag.warn)
+    bar_set("WinBarDiagInfo", diag.info)
+    bar_set("WinBarDiagHint", diag.hint)
     bar_set("WinBarFile", normal.fg or comment.fg)
     bar_set("WinBarFileCurrent", blend_fg(comment.fg, normal.fg, 0.65))
     bar_set("WinBarFileSel", warn.fg or normal.fg)
@@ -566,7 +579,7 @@ local function winbar_files_mode()
 end
 
 -- Right side of the winbar: indent style, an unusual encoding or line
--- ending, diagnostics (numbers only) and the file count for the folder.
+-- ending, diagnostics (icon plus number) and the file count for the folder.
 
 -- The block stays empty for the normal case (UTF-8 and the first entry of
 -- 'fileformats'), and shows the industry names when it is not: "CRLF",
@@ -592,21 +605,24 @@ end
 
 local function winbar_right_section()
     ensure_crumb_hl()
-    local err = #vim.diagnostic.get(0, { severity = vim.diagnostic.severity.ERROR })
-    local warn = #vim.diagnostic.get(0, { severity = vim.diagnostic.severity.WARN })
-    local hint = #vim.diagnostic.get(0, { severity = vim.diagnostic.severity.HINT })
+    local counts = vim.diagnostic.count(0)
+    local severity = vim.diagnostic.severity
 
     local width = vim.bo.shiftwidth ~= 0 and vim.bo.shiftwidth or vim.bo.tabstop
     local kind = vim.bo.expandtab and "Sp:" or "Tab:"
     local str = " %#WinBarIndent# " .. kind .. width .. winbar_file_info()
-    if err > 0 then
-        str = str .. " %#WinBarDiagError#" .. err
-    end
-    if warn > 0 then
-        str = str .. " %#WinBarDiagWarn#" .. warn
-    end
-    if hint > 0 then
-        str = str .. " %#WinBarDiagHint#" .. hint
+    -- Each level carries its own icon so the counters do not rely on color
+    -- alone. A level with no diagnostics stays hidden.
+    local levels = {
+        { counts[severity.ERROR] or 0, "WinBarDiagError", "" },
+        { counts[severity.WARN] or 0, "WinBarDiagWarn", "" },
+        { counts[severity.INFO] or 0, "WinBarDiagInfo", "" },
+        { counts[severity.HINT] or 0, "WinBarDiagHint", "" },
+    }
+    for _, level in ipairs(levels) do
+        if level[1] > 0 then
+            str = str .. " %#" .. level[2] .. "#" .. level[3] .. " " .. level[1]
+        end
     end
     -- Count files (not folders) in the current directory. Reuse the cached
     -- listing instead of scanning the folder again on every redraw.

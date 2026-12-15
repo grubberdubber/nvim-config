@@ -156,4 +156,36 @@ if top_buf and vim.api.nvim_buf_is_valid(top_buf) then
 end
 H.check("closing slot 2 leaves no handle behind", term.buf_for(2) == nil)
 
+-- ── Commands in a slot (serial monitor, log follower) ───────────
+term.reset()
+
+H.check("a string command is kept as is", term.command_text "echo hi" == "echo hi")
+H.check("a list command joins its parts", term.command_text { "sh", "-c", "echo hi" } == "sh -c echo hi")
+
+local plain = vim.api.nvim_create_buf(false, true)
+H.check("a buffer without a command runs nothing", term.buffer_runs(plain, "echo hi") == false)
+vim.b[plain].term_cmd = "echo hi"
+H.check("buffer_runs matches the stored command", term.buffer_runs(plain, { "echo", "hi" }))
+H.check("buffer_runs rejects another command", term.buffer_runs(plain, "echo bye") == false)
+vim.api.nvim_buf_delete(plain, { force = true })
+
+local win = term.run(5, { "sleep", "5" })
+local cmd_buf = term.buf_for(5)
+H.check("a command opens a window", win ~= nil and vim.api.nvim_win_is_valid(win))
+H.check("the slot holds a terminal", cmd_buf ~= nil and vim.bo[cmd_buf].buftype == "terminal")
+H.check("the slot remembers its command", cmd_buf ~= nil and term.buffer_runs(cmd_buf, { "sleep", "5" }))
+H.check("toggle hides a running command", term.toggle_command(5, { "sleep", "5" }) == false)
+H.check("the command keeps running while hidden", term.buf_for(5) == cmd_buf)
+H.check("toggle shows the same command again", term.toggle_command(5, { "sleep", "5" }) == true)
+
+local replaced = term.run(5, { "sleep", "6" })
+H.check("a different command replaces the slot", term.buf_for(5) ~= cmd_buf and replaced ~= nil)
+
+H.check("stop drops the handle", term.stop(5) == true)
+vim.wait(1000, function()
+    return term.buf_for(5) == nil
+end)
+H.check("stop deletes the buffer", term.buf_for(5) == nil)
+H.check("stopping an empty slot is harmless", term.stop(9) == false)
+
 H.finish()

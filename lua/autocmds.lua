@@ -115,14 +115,33 @@ vim.api.nvim_create_autocmd({ "InsertLeave", "BufEnter", "FocusGained" }, {
 })
 
 -- ── TWO-SPACE INDENTATION FOR CSS / SCSS / LESS ONLY ────────────
+-- A project .editorconfig wins: Neovim already applied it before this event,
+-- and the team chose that width there.
+local editorconfig = require "utils.editorconfig"
+
 vim.api.nvim_create_autocmd("FileType", {
     desc = "Force two-space indentation for stylesheets only",
     pattern = { "css", "scss", "less" },
-    callback = function()
+    callback = function(args)
+        if editorconfig.buffer_declares_indent(args.buf) then
+            return
+        end
         vim.opt_local.tabstop = 2
         vim.opt_local.shiftwidth = 2
         vim.opt_local.softtabstop = 2
         vim.opt_local.expandtab = true
+    end,
+})
+
+-- ── SPELL CHECKER FOR PROSE ──────────────────────────────────────
+-- Code is not prose, so the list stays off everywhere else; <leader>us still
+-- toggles it by hand and Treesitter limits the marks to comments and strings.
+vim.api.nvim_create_autocmd("FileType", {
+    desc = "Spell: check prose filetypes only",
+    group = vim.api.nvim_create_augroup("SpellProse", { clear = true }),
+    pattern = { "markdown", "gitcommit", "text", "tex", "rst", "asciidoc" },
+    callback = function()
+        vim.opt_local.spell = true
     end,
 })
 
@@ -342,10 +361,13 @@ vim.api.nvim_create_autocmd("FileType", {
 
         -- Disable the native indentexpr to avoid odd de-indents
         vim.bo[buf].indentexpr = ""
-        vim.bo[buf].tabstop = 4
-        vim.bo[buf].shiftwidth = 4
-        vim.bo[buf].softtabstop = 4
-        vim.bo[buf].expandtab = true
+        -- The four-space default only applies when the project did not choose.
+        if not editorconfig.buffer_declares_indent(buf) then
+            vim.bo[buf].tabstop = 4
+            vim.bo[buf].shiftwidth = 4
+            vim.bo[buf].softtabstop = 4
+            vim.bo[buf].expandtab = true
+        end
 
         -- Smart Enter
         vim.keymap.set("i", "<CR>", function()
@@ -527,6 +549,7 @@ vim.api.nvim_create_autocmd("FileType", {
     end,
 })
 
+require("configs.arduino").setup()
 require("configs.tag_errors").setup()
 require("configs.emoji").setup()
 require("configs.status_hud").setup()

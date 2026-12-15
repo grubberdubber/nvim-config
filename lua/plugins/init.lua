@@ -89,16 +89,8 @@ local plugins = {
         event = { "BufReadPre", "BufNewFile" },
         main = "ibl",
         config = function()
-            local hooks = require "ibl.hooks"
-            hooks.register(hooks.type.HIGHLIGHT_SETUP, function()
-                vim.api.nvim_set_hl(0, "IblIndentOpaque", { fg = "#4b5263" })
-                vim.api.nvim_set_hl(0, "RainbowRed", { fg = "#E06C75", bold = true })
-                vim.api.nvim_set_hl(0, "RainbowYellow", { fg = "#E5C07B", bold = true })
-                vim.api.nvim_set_hl(0, "RainbowBlue", { fg = "#61AFEF", bold = true })
-                vim.api.nvim_set_hl(0, "RainbowOrange", { fg = "#D19A66", bold = true })
-                vim.api.nvim_set_hl(0, "RainbowGreen", { fg = "#98C379", bold = true })
-                vim.api.nvim_set_hl(0, "RainbowViolet", { fg = "#C678DD", bold = true })
-            end)
+            -- IblIndentOpaque and IblScope are defined in options.lua as three
+            -- opacity levels of the theme foreground over its background.
             require("ibl").setup {
                 indent = {
                     char = "│",
@@ -113,14 +105,7 @@ local plugins = {
                     char = "│",
                     show_start = false,
                     show_end = false,
-                    highlight = {
-                        "RainbowRed",
-                        "RainbowYellow",
-                        "RainbowBlue",
-                        "RainbowOrange",
-                        "RainbowGreen",
-                        "RainbowViolet",
-                    },
+                    highlight = "IblScope",
                     include = {
                         node_type = {
                             ["*"] = {
@@ -905,13 +890,23 @@ local plugins = {
                 return text
             end
 
-            -- VS Code style triangles instead of Vim's classic arrows, with no
-            -- vertical line connecting fold levels.
+            -- Closed folds are the only lines with a glyph: the open fold
+            -- line and the normal lines keep the fold column blank, so the
+            -- gutter does not repeat a triangle on every foldable line.
             vim.opt.fillchars:append {
-                foldopen = "▼", -- open fold (expanded): solid triangle, easier to see
-                foldclose = "▶", -- closed fold (collapsed): solid triangle, easier to see
+                foldopen = " ",
+                foldclose = "▶", -- closed fold (collapsed): solid triangle
                 foldsep = " ",
             }
+            -- Draw the fold column only where a closed fold exists. Returning
+            -- an empty string everywhere else removes the blank cells that
+            -- used to sit between the line number and the code.
+            local function fold(args)
+                if vim.fn.foldclosed(args.lnum) == -1 then
+                    return ""
+                end
+                return builtin.foldfunc(args) .. " "
+            end
             require("statuscol").setup {
                 relculright = true,
                 segments = {
@@ -934,8 +929,10 @@ local plugins = {
                     },
                     -- 3. Hybrid numbering (absolute at the cursor, relative elsewhere)
                     { text = { lnum, " " }, click = "v:lua.ScLa" },
-                    -- 4. Fold column: triangles without nesting digits
-                    { text = { builtin.foldfunc }, click = "v:lua.ScFa" },
+                    -- 4. Fold column: closed-fold triangle only, with one
+                    -- blank cell before the code so the glyph is not glued
+                    -- to the text.
+                    { text = { fold }, click = "v:lua.ScFa" },
                 },
             }
         end,
