@@ -82,6 +82,7 @@ local servers = {
     "graphql",
     "metals",
     "lua_ls",
+    "luau_lsp",
     "nim_langserver",
     "texlab",
     "marksman",
@@ -221,6 +222,32 @@ vim.lsp.config("lua_ls", {
             diagnostics = { globals = { "vim" } },
             workspace = { checkThirdParty = false },
             telemetry = { enable = false },
+        },
+    },
+})
+
+-- ── Luau: Roblox scripts with offline API definitions ───────────
+-- luau-lsp does not embed Roblox types: definitions and docs are passed on
+-- the command line. None security level matches regular game scripts.
+local luau_cmd = { "luau-lsp", "lsp" }
+local luau_definitions = vim.fn.expand "~/.local/share/luau-lsp/globalTypes.None.d.luau"
+local luau_docs = vim.fn.expand "~/.local/share/luau-lsp/en-us.json"
+if vim.uv.fs_stat(luau_definitions) then
+    table.insert(luau_cmd, "--definitions:@roblox=" .. luau_definitions)
+end
+if vim.uv.fs_stat(luau_docs) then
+    table.insert(luau_cmd, "--docs=" .. luau_docs)
+end
+
+vim.lsp.config("luau_lsp", {
+    cmd = luau_cmd,
+    filetypes = { "luau" },
+    root_markers = { "default.project.json", ".luaurc", ".git" },
+    settings = {
+        ["luau-lsp"] = {
+            -- Workspaces without a Rojo sourcemap would otherwise raise a
+            -- window error popup on every attach.
+            sourcemap = { enabled = false },
         },
     },
 })

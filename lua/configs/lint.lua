@@ -15,6 +15,18 @@ lint.linters_by_ft = {
     markdown = { "markdownlint-cli2" },
     ruby = { "rubocop" },
     haskell = { "hlint" },
+    luau = { "selene" },
+}
+
+-- ── SELENE (LUAU): offline Roblox standard library ──────────────
+-- The pinned config keeps `std = "roblox"` behind a local roblox.yml, so
+-- selene never needs to fetch or refresh the standard library at lint time.
+lint.linters.selene.args = {
+    "--display-style",
+    "json",
+    "--config",
+    vim.fn.expand "~/.config/selene/selene.toml",
+    "-",
 }
 
 -- ── ARGUMENT SYNC (SQLFLUFF) ─────────────────────────────────────

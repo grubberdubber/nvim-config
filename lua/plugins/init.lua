@@ -240,6 +240,8 @@ local plugins = {
                 "shellcheck",
                 "hadolint",
                 "yamllint",
+                "luau-lsp",
+                "selene",
             }
             local ok, mr = pcall(require, "mason-registry")
             if not ok then
@@ -294,6 +296,7 @@ local plugins = {
                 "harper_ls",
                 "emmet_language_server",
                 "arduino_language_server",
+                "luau_lsp",
             },
             automatic_installation = false,
             automatic_enable = {
@@ -348,6 +351,7 @@ local plugins = {
                 ensure_installed = {
                     "vim",
                     "lua",
+                    "luau",
                     "vimdoc",
                     "html",
                     "css",

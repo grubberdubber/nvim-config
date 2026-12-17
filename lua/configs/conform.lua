@@ -2,6 +2,7 @@ local options = {
     formatters_by_ft = {
         -- ── Web and frontend ─────────────────────────────────────────
         lua = { "stylua" },
+        luau = { "stylua" },
         javascript = { "prettier" },
         typescript = { "prettier" },
         html = { "prettier" },
