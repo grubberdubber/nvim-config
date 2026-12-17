@@ -90,6 +90,19 @@ return {
         end,
     },
 
+    -- ── MCPHUB: MCP client/manager for Avante (Roblox Studio) ─────
+    -- Avante has no native MCP support; mcphub exposes MCP servers to it
+    -- and runs a bundled Node backend pinned to the plugin version.
+    {
+        "ravitemer/mcphub.nvim",
+        build = "bundled_build.lua",
+        cmd = { "MCPHub", "MCPHubClientConfig" },
+        event = "VeryLazy",
+        opts = {
+            use_bundled_binary = true,
+        },
+    },
+
     -- ── AVANTE.NVIM: agentic AI with NVIDIA NIM / OpenRouter ──────
     -- Avante is a Cursor-style assistant: ask in natural language and it
     -- edits, explains or generates code with full project context.
@@ -99,6 +112,7 @@ return {
         build = "make",
         event = "VeryLazy",
         dependencies = {
+            "ravitemer/mcphub.nvim",
             "nvim-treesitter/nvim-treesitter",
             "stevearc/dressing.nvim",
             "nvim-lua/plenary.nvim",

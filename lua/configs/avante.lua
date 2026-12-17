@@ -78,6 +78,27 @@ M.providers = {
 M.opts = {
     provider = "nvidia",
     providers = M.providers,
+    -- Expose MCP Hub servers (Roblox Studio) to Avante. Both hooks are lazy
+    -- and guarded so Avante keeps working when the hub is not ready yet.
+    system_prompt = function()
+        local ok, mcphub = pcall(require, "mcphub")
+        if not ok then
+            return ""
+        end
+        local hub = mcphub.get_hub_instance()
+        return hub and hub:get_active_servers_prompt() or ""
+    end,
+    custom_tools = function()
+        local ok, ext = pcall(require, "mcphub.extensions.avante")
+        if not ok then
+            return {}
+        end
+        local tools_ok, use_mcp_tool, access_mcp_resource = pcall(ext.mcp_tool)
+        if not tools_ok then
+            return {}
+        end
+        return { use_mcp_tool, access_mcp_resource }
+    end,
     behaviour = {
         auto_suggestions = false,
         enable_fastapply = false,
