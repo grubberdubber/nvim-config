@@ -40,8 +40,9 @@ local function apply_custom_colors()
     local normal = vim.api.nvim_get_hl(0, { name = "Normal", link = false })
     -- Indent guides, whitespace dots and the active-scope guide: three
     -- separate opacity levels of the editor foreground over the background.
-    -- 15% is barely visible, 25% marks the blanks, 40% singles out the block
-    -- where the cursor is.
+    -- 15% is barely visible, 25% marks the blanks; the active-scope mark keeps
+    -- the owner's fixed opaque #69686B so a theme switch or base46's blankline
+    -- cache (which paints IblScope blue/grey) can never recolor it.
     if normal.fg and normal.bg then
         local function translucency(percent)
             return mix(normal.bg, normal.fg, percent)
@@ -49,7 +50,16 @@ local function apply_custom_colors()
         vim.api.nvim_set_hl(0, "IblIndentOpaque", { fg = translucency(0.15) })
         vim.api.nvim_set_hl(0, "Whitespace", { fg = translucency(0.25) })
         vim.api.nvim_set_hl(0, "NonText", { fg = translucency(0.25) })
-        vim.api.nvim_set_hl(0, "IblScope", { fg = translucency(0.40) })
+    end
+    vim.api.nvim_set_hl(0, "IblScopeOpaque", { fg = "#69686B" })
+    -- Keep base46's default IblScope neutral too, in case any fallback setup
+    -- still points at it (its blankline cache uses theme grey/blue).
+    vim.api.nvim_set_hl(0, "IblScope", { fg = "#69686B" })
+    -- ibl copies highlight groups into @ibl.* names only when its highlights
+    -- are set up. base46 reloads its blankline cache before NvThemeReload, so
+    -- re-copy our groups after this function to avoid stale colors.
+    if package.loaded["ibl.highlights"] then
+        pcall(require("ibl.highlights").setup)
     end
     -- The current line number must stay readable in every mode. Derive it
     -- from the theme's body text instead of hardcoding a hex value.

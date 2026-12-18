@@ -101,8 +101,8 @@ local plugins = {
         event = { "BufReadPre", "BufNewFile" },
         main = "ibl",
         config = function()
-            -- IblIndentOpaque and IblScope are defined in options.lua as three
-            -- opacity levels of the theme foreground over its background.
+            -- IblIndentOpaque comes from the theme foreground; IblScopeOpaque
+            -- is the fixed opaque scope mark defined in options.lua.
             require("ibl").setup {
                 indent = {
                     char = "│",
@@ -117,7 +117,7 @@ local plugins = {
                     char = "│",
                     show_start = false,
                     show_end = false,
-                    highlight = "IblScope",
+                    highlight = "IblScopeOpaque",
                     include = {
                         node_type = {
                             ["*"] = {
