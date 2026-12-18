@@ -5,6 +5,8 @@
 -- the undo extension without loading Telescope at startup.
 local M = {}
 
+local diff_code_ns = vim.api.nvim_create_namespace "TelescopeDiffCode"
+
 local function find_window_for_buf(buf)
     local floating, fallback
     for _, win in ipairs(vim.api.nvim_list_wins()) do
@@ -47,6 +49,150 @@ local function is_diff_preview(buf, title)
     return first:match "^diff %-%-" ~= nil or first:match "^@@ " ~= nil or first:match "^commit " ~= nil
 end
 
+local function filetype_from_path(path)
+    if not path or path == "" or path == "/dev/null" then
+        return nil
+    end
+    path = path:gsub("^[ab]/", "")
+    return vim.filetype.match { filename = path }
+end
+
+--- Highlight the code lines of a unified diff with the real filetype's
+--- Treesitter query. Telescope's diff previewer only colors the +/- markers
+--- and hunk headers; the code itself stays white without this pass.
+---@param buf integer
+local function highlight_diff_code(buf)
+    local lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
+    if #lines == 0 or #lines > 8000 then
+        return
+    end
+
+    local function path_from_header(line)
+        return line:match "^%+%+%+ [ab]/(.+)$"
+            or line:match "^%+%+%+ (.+)$"
+            or line:match "^%-%-%- [ab]/(.+)$"
+            or line:match "^%-%-%- (.+)$"
+            or line:match "^diff %-%-%git a/%S+ b/(.+)$"
+    end
+
+    local default_ft
+    for _, line in ipairs(lines) do
+        local ft = filetype_from_path(path_from_header(line))
+        if ft then
+            default_ft = ft
+            break
+        end
+    end
+    if not default_ft then
+        local first = lines[1] or ""
+        if first:match "^/" or first:match "%.[%w_]+$" then
+            default_ft = filetype_from_path(first)
+        end
+    end
+    if not default_ft then
+        local cur = vim.api.nvim_get_current_buf()
+        local ft = vim.bo[cur].filetype
+        if ft ~= "" and not ft:match "^Telescope" then
+            default_ft = ft
+        end
+    end
+    if not default_ft then
+        return
+    end
+
+    local line_lang = {}
+    local current_ft = default_ft
+    local in_diff = false
+    local header_patterns = {
+        "^diff %-%-",
+        "^index ",
+        "^@@",
+        "^%-%-%- ",
+        "^%+%+%+ ",
+        "^\\ No newline",
+        "^new file",
+        "^deleted file",
+        "^similarity ",
+        "^rename ",
+        "^old mode ",
+        "^new mode ",
+    }
+    for i, line in ipairs(lines) do
+        local ft = filetype_from_path(path_from_header(line))
+        if ft then
+            current_ft = ft
+        end
+        if line:match "^diff %-%-" or line:match "^@@" or line:match "^%-%-%- " or line:match "^%+%+%+ " then
+            in_diff = true
+        end
+        local is_header = false
+        for _, pattern in ipairs(header_patterns) do
+            if line:match(pattern) then
+                is_header = true
+                break
+            end
+        end
+        local prefix = line:sub(1, 1)
+        if in_diff and not is_header and (prefix == "+" or prefix == "-" or prefix == " ") then
+            line_lang[i] = current_ft
+        end
+    end
+
+    local langs = {}
+    for _, lang in pairs(line_lang) do
+        langs[lang] = true
+    end
+
+    for lang in pairs(langs) do
+        local text_lines = {}
+        for i, line in ipairs(lines) do
+            text_lines[i] = line_lang[i] == lang and line:sub(2) or ""
+        end
+        local text = table.concat(text_lines, "\n")
+        local parser_ok, parser = pcall(vim.treesitter.get_string_parser, text, lang)
+        if not parser_ok or not parser then
+            goto continue
+        end
+
+        local parsed = parser:parse()
+        local root = parsed and parsed[1] and parsed[1]:root()
+        if not root then
+            goto continue
+        end
+        local ok_q, query = pcall(vim.treesitter.query.get, lang, "highlights")
+        if not ok_q or not query then
+            goto continue
+        end
+
+        local ok_iter, iter = pcall(query.iter_captures, query, root, text, 0, -1)
+        if not ok_iter or not iter then
+            goto continue
+        end
+        for id, node in iter do
+            local capture = query.captures[id]
+            local sr, sc, er, ec = node:range()
+            for row = sr, math.min(er, #lines - 1) do
+                local diff_row = row + 1
+                if line_lang[diff_row] == lang then
+                    local line_len = #lines[diff_row]
+                    local start_col = (row == sr and sc or 0) + 1
+                    local end_col = (row == er and ec or #text_lines[diff_row]) + 1
+                    if end_col > start_col and start_col < line_len then
+                        end_col = math.min(end_col, line_len)
+                        pcall(vim.api.nvim_buf_set_extmark, buf, diff_code_ns, row, start_col, {
+                            end_row = row,
+                            end_col = end_col,
+                            hl_group = "@" .. capture .. "." .. lang,
+                            priority = 150,
+                        })
+                    end
+                end
+            end
+        end
+        ::continue::
+    end
+end
+
 --- Configure the window that displays a Telescope preview buffer.
 ---@param buf integer
 ---@param data? table
@@ -57,6 +203,8 @@ function M.configure_preview(buf, data)
 
     local title = current_picker_title()
     local diff = is_diff_preview(buf, title)
+
+    pcall(vim.api.nvim_buf_clear_namespace, buf, diff_code_ns, 0, -1)
 
     -- Sticky context (treesitter-context) reads this flag through its
     -- on_attach hook and stays out of every Telescope preview.
@@ -96,6 +244,10 @@ function M.configure_preview(buf, data)
             -- Trailing spaces and tabs matter in a diff, nowhere else.
             wo.listchars = "tab:··,trail:·,nbsp:␣"
         end
+    end
+
+    if diff then
+        pcall(highlight_diff_code, buf)
     end
 
     if not diff and vim.bo[buf].filetype ~= "" then
