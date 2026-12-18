@@ -131,18 +131,30 @@ local function focus_preview(prompt_bufnr)
     end
 
     -- Telescope closes the whole picker when its prompt buffer loses focus
-    -- (BufLeave autocmd). Drop that autocmd while we move into the preview,
-    -- and restore the same behaviour when coming back.
-    local function restore_prompt_close()
-        vim.api.nvim_create_autocmd("BufLeave", {
-            buffer = prompt_buf,
-            group = "PickerInsert",
-            nested = true,
-            once = true,
-            callback = function()
-                require("telescope.pickers").on_close_prompt(prompt_buf)
-            end,
-        })
+    -- (BufLeave autocmd). Replace that autocmd with one that allows moving
+    -- between the prompt, results and preview windows, but still closes the
+    -- picker when focus goes anywhere else or the preview window disappears.
+    local state = require "telescope.state"
+
+    local function get_picker()
+        if not vim.api.nvim_buf_is_valid(prompt_buf) then
+            return nil
+        end
+        local status = state.get_status(prompt_buf)
+        local p = status and status.picker
+        if not p or not p.prompt_win or not vim.api.nvim_win_is_valid(p.prompt_win) then
+            return nil
+        end
+        return p
+    end
+
+    local function close_picker()
+        if not get_picker() then
+            return
+        end
+        pcall(function()
+            require("telescope.pickers").on_close_prompt(prompt_buf)
+        end)
     end
 
     pcall(vim.api.nvim_clear_autocmds, {
@@ -151,15 +163,81 @@ local function focus_preview(prompt_bufnr)
         buffer = prompt_buf,
     })
 
+    if not vim.b[prompt_buf].telescope_focus_cleanup then
+        vim.b[prompt_buf].telescope_focus_cleanup = true
+        local group = vim.api.nvim_create_augroup("TelescopeFocusCleanup", { clear = false })
+        vim.api.nvim_create_autocmd("BufLeave", {
+            group = group,
+            buffer = prompt_buf,
+            callback = function()
+                vim.schedule(function()
+                    local p = get_picker()
+                    if not p then
+                        return
+                    end
+                    local cur_win = vim.api.nvim_get_current_win()
+                    if cur_win == p.prompt_win or cur_win == p.results_win or cur_win == p.preview_win then
+                        return
+                    end
+                    close_picker()
+                end)
+            end,
+            desc = "Telescope: close picker when focus leaves its windows",
+        })
+        vim.api.nvim_create_autocmd("WinClosed", {
+            group = group,
+            pattern = tostring(win),
+            once = true,
+            callback = function()
+                vim.schedule(function()
+                    local p = get_picker()
+                    if not p then
+                        return
+                    end
+                    if p.preview_win and vim.api.nvim_win_is_valid(p.preview_win) then
+                        return
+                    end
+                    close_picker()
+                end)
+            end,
+            desc = "Telescope: close picker when its preview window closes",
+        })
+    end
+
     local function back()
         if vim.api.nvim_win_is_valid(prompt_win) and vim.api.nvim_buf_is_valid(prompt_buf) then
             vim.api.nvim_set_current_win(prompt_win)
-            restore_prompt_close()
             vim.cmd "startinsert!"
         end
     end
 
     local buf = vim.api.nvim_win_get_buf(win)
+
+    -- Clicking outside while the preview is focused must close the picker too;
+    -- the prompt's BufLeave autocmd does not fire in that case.
+    if not vim.b[buf].telescope_preview_cleanup then
+        vim.b[buf].telescope_preview_cleanup = true
+        local group = vim.api.nvim_create_augroup("TelescopeFocusCleanup", { clear = false })
+        vim.api.nvim_create_autocmd({ "BufLeave", "WinLeave" }, {
+            group = group,
+            buffer = buf,
+            callback = function()
+                vim.schedule(function()
+                    local p = get_picker()
+                    if not p then
+                        return
+                    end
+                    local cur_win = vim.api.nvim_get_current_win()
+                    if cur_win == p.prompt_win or cur_win == p.results_win or cur_win == p.preview_win then
+                        return
+                    end
+                    close_picker()
+                end)
+            end,
+            desc = "Telescope: close picker when focus leaves the preview window",
+        })
+    end
+
     local function scroll(key)
         return function()
             vim.cmd("normal! " .. vim.v.count1 .. key)
@@ -168,6 +246,7 @@ local function focus_preview(prompt_bufnr)
 
     vim.keymap.set("n", "<C-h>", back, { buffer = buf, silent = true, desc = "Telescope: back to prompt" })
     vim.keymap.set("n", "<Esc>", back, { buffer = buf, silent = true, desc = "Telescope: back to prompt" })
+    vim.keymap.set("n", "<C-q>", close_picker, { buffer = buf, silent = true, desc = "Telescope: close picker" })
     vim.keymap.set("n", "<C-j>", scroll "j", { buffer = buf, silent = true, desc = "Telescope: scroll preview down" })
     vim.keymap.set("n", "<C-k>", scroll "k", { buffer = buf, silent = true, desc = "Telescope: scroll preview up" })
     vim.keymap.set("n", "j", scroll "j", { buffer = buf, silent = true, desc = "Telescope: scroll preview down" })

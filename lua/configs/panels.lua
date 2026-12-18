@@ -20,7 +20,11 @@ local panel_filetypes = {
 
 local function is_panel()
     local ft = vim.bo.filetype
-    return vim.bo.buftype ~= "" or panel_filetypes[ft] == true or ft:match "^dapui_" ~= nil
+    local buf = vim.api.nvim_get_current_buf()
+    return vim.b[buf].telescope_preview == true
+        or vim.bo.buftype ~= ""
+        or panel_filetypes[ft] == true
+        or ft:match "^dapui_" ~= nil
 end
 
 -- Count windows across ALL tabpages: `:close` on the last global window
@@ -55,9 +59,16 @@ end
 -- plugin layout stays consistent.
 local function close_with_api()
     local ft = vim.bo.filetype
+    local buf = vim.api.nvim_get_current_buf()
     local win = vim.api.nvim_get_current_win()
 
-    if ft:match "^dapui_" then
+    if vim.b[buf].telescope_preview or ft:match "^Telescope" then
+        -- Telescope must close through its own API: closing only the focused
+        -- float leaves the rest of the picker on screen with a broken state.
+        pcall(function()
+            require("telescope").close()
+        end)
+    elseif ft:match "^dapui_" then
         pcall(function()
             require("dapui").close()
         end)
