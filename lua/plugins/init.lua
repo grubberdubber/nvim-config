@@ -63,9 +63,21 @@ local plugins = {
         "HiPhish/rainbow-delimiters.nvim",
         event = "User FilePost", -- Lazy-load only when a code file is opened
         config = function()
-            require("rainbow-delimiters.setup").setup {
+            require("configs.rainbow").setup {
                 blacklist = { "html", "xml", "svg", "xhtml", "htmldjango", "blade", "twig" },
             }
+        end,
+    },
+
+    -- ── TELESCOPE: keyboard navigation and clean previews ────────────
+    -- Merged onto NvChad's Telescope config: previews drop listchars, sticky
+    -- context, folds and the statuscol gap; Ctrl-h/j/k/l move between the
+    -- prompt and the preview; undo stops piping diffs through delta.
+    {
+        "nvim-telescope/telescope.nvim",
+        cmd = "Telescope",
+        opts = function(_, opts)
+            return require("configs.telescope").extend(opts)
         end,
     },
 
@@ -437,6 +449,11 @@ local plugins = {
             max_lines = 3,
             line_numbers = false,
             separator = "─",
+            -- Previews never get sticky context: it eats lines in a small
+            -- window and can hide the exact line a picker just matched.
+            on_attach = function(bufnr)
+                return not vim.b[bufnr].telescope_preview
+            end,
         },
         config = function(_, opts)
             require("treesitter-context").setup(opts)

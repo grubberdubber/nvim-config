@@ -5,7 +5,7 @@
 
 -- High-resolution start timestamp used by the dashboard to report real
 -- startup time (measured from this line to the first dashboard render).
-vim.g.nvim_start_hrtime = (vim.uv or vim.loop).hrtime()
+vim.g.nvim_start_hrtime = vim.uv.hrtime()
 
 -- ── MASON PERMISSION FIX (runs first, before any plugin) ─────────
 -- Mason tools such as tree-sitter and rust-analyzer must be visible to
@@ -27,7 +27,7 @@ vim.loader.enable()
 
 -- ── LAZY.NVIM BOOTSTRAP ──────────────────────────────────────────
 local lazypath = vim.fn.stdpath "data" .. "/lazy/lazy.nvim"
-if not (vim.uv or vim.loop).fs_stat(lazypath) then
+if not vim.uv.fs_stat(lazypath) then
     vim.fn.system {
         "git",
         "clone",

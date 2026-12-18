@@ -420,10 +420,10 @@ local function get_sibling_files(dir)
         return dir_cache[dir]
     end
     local files = {}
-    local handle = vim.loop.fs_scandir(dir)
+    local handle = vim.uv.fs_scandir(dir)
     if handle then
         while true do
-            local name, ftype = vim.loop.fs_scandir_next(handle)
+            local name, ftype = vim.uv.fs_scandir_next(handle)
             if not name then
                 break
             end

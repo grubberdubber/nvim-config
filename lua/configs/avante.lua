@@ -6,6 +6,11 @@ local M = {}
 
 M.models = {
     -- NVIDIA NIM
+    {
+        label = "NVIDIA · Nemotron 3 Ultra 550B A55B",
+        provider = "nvidia",
+        model = "nvidia/nemotron-3-ultra-550b-a55b",
+    },
     { label = "NVIDIA · Nemotron 3 Super 120B", provider = "nvidia", model = "nvidia/nemotron-3-super-120b-a12b" },
     {
         label = "NVIDIA · Nemotron 3.5 Lightning 30B",
@@ -42,8 +47,9 @@ M.providers = {
     nvidia = {
         __inherited_from = "openai",
         endpoint = "https://integrate.api.nvidia.com/v1",
-        model = "nvidia/nemotron-3-super-120b-a12b",
+        model = "nvidia/nemotron-3-ultra-550b-a55b",
         model_names = {
+            "nvidia/nemotron-3-ultra-550b-a55b",
             "nvidia/nemotron-3-super-120b-a12b",
             "nvidia/nemotron-3.5-lightning-30b-a3b",
             "nvidia/llama-3.1-nemotron-70b-instruct",
@@ -54,7 +60,7 @@ M.providers = {
         },
         api_key_name = "NVIDIA_API_KEY",
         timeout = 60000,
-        context_window = 131072,
+        context_window = 1000000,
         extra_request_body = { temperature = 0.3, max_tokens = 8192 },
     },
     openrouter = {
@@ -140,7 +146,11 @@ function M.select_model()
 end
 
 function M.reset()
-    apply { label = "NVIDIA · Nemotron 3 Super 120B", provider = "nvidia", model = "nvidia/nemotron-3-super-120b-a12b" }
+    apply {
+        label = "NVIDIA · Nemotron 3 Ultra 550B A55B",
+        provider = "nvidia",
+        model = "nvidia/nemotron-3-ultra-550b-a55b",
+    }
 end
 
 return M

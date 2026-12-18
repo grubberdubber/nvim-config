@@ -32,7 +32,7 @@ vim.api.nvim_create_autocmd("TextYankPost", {
     desc = "Briefly highlight yanked text",
     group = vim.api.nvim_create_augroup("highlight_yank", { clear = true }),
     callback = function()
-        vim.highlight.on_yank { higroup = "IncSearch", timeout = 150 }
+        vim.hl.hl_op { higroup = "IncSearch", timeout = 150 }
     end,
 })
 
@@ -555,3 +555,4 @@ require("configs.emoji").setup()
 require("configs.status_hud").setup()
 require("configs.search_clear").setup()
 require("configs.terminal_statusline").setup()
+require("configs.telescope").setup()

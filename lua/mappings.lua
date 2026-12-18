@@ -58,8 +58,12 @@ map("n", "gD", vim.lsp.buf.declaration, { desc = "LSP: go to declaration" })
 map("n", "K", vim.lsp.buf.hover, { desc = "LSP: hover documentation" })
 map("n", "<leader>rn", vim.lsp.buf.rename, { desc = "LSP: rename symbol" })
 map("n", "<leader>ca", vim.lsp.buf.code_action, { desc = "LSP: code actions" })
-map("n", "[d", vim.diagnostic.goto_prev, { desc = "Diagnostics: previous" })
-map("n", "]d", vim.diagnostic.goto_next, { desc = "Diagnostics: next" })
+map("n", "[d", function()
+    vim.diagnostic.jump { count = -1 }
+end, { desc = "Diagnostics: previous" })
+map("n", "]d", function()
+    vim.diagnostic.jump { count = 1 }
+end, { desc = "Diagnostics: next" })
 map("n", "<leader>xd", vim.diagnostic.open_float, { desc = "Diagnostics: show float" })
 
 -- ── HELP ────────────────────────────────────────────────────────
@@ -422,10 +426,10 @@ end
 local function get_sibling_file_items()
     local dir = vim.fn.expand "%:p:h"
     local files = {}
-    local handle = vim.loop.fs_scandir(dir)
+    local handle = vim.uv.fs_scandir(dir)
     if handle then
         while true do
-            local name, ftype = vim.loop.fs_scandir_next(handle)
+            local name, ftype = vim.uv.fs_scandir_next(handle)
             if not name then
                 break
             end
@@ -499,13 +503,6 @@ map("n", "[f", function()
     winbar_nav_move(-1)
 end, { desc = "Winbar: select previous entry (<CR> opens)" })
 map("n", "<CR>", winbar_nav_confirm, { desc = "Winbar: confirm selection / default <CR>" })
-
-map("n", "<leader>ww", function()
-    vim.g.winbar_mode = (vim.g.winbar_mode == "path") and "files" or "path"
-    winbar_reset_nav()
-    vim.notify("Winbar mode: " .. vim.g.winbar_mode, vim.log.levels.INFO)
-    vim.cmd "redrawstatus!"
-end, { desc = "Winbar: switch mode (path / files)" })
 
 -- ── WEB PREVIEW (LIVE SERVER) ────────────────────────────────────
 map("n", "<F4>", "<cmd>LiveServerStart<CR>", { desc = "Web: start live server" })
