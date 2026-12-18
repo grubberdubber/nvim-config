@@ -128,6 +128,9 @@ map(
     { desc = "Trouble: LSP definitions/references" }
 )
 map("n", "<leader>ft", "<cmd>TodoTelescope<CR>", { desc = "TODO/FIXME: search the project" })
+map("n", "<leader>fz", function()
+    require("configs.telescope").fuzzy_find()
+end, { desc = "Find: fuzzy current buffer" })
 
 map("n", "<leader>gg", "<cmd>LazyGit<CR>", { desc = "Git: open Lazygit" })
 map("n", "<leader>b", "<cmd>Telescope buffers<CR>", { desc = "Buffers: pick with Telescope" })

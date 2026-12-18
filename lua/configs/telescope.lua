@@ -211,6 +211,65 @@ function M.extend(opts)
     return opts
 end
 
+--- Same entry maker as Telescope's gen_from_buffer_lines, but without the
+--- vertical bar between the line number and the code. The number column is
+--- right-aligned to the buffer's digit count so it stays compact.
+local function buffer_lines_entry_maker(opts, width)
+    local entry_display = require "telescope.pickers.entry_display"
+    local make_entry = require "telescope.make_entry"
+    local displayer = entry_display.create {
+        separator = " ",
+        items = {
+            { width = width, right_justify = true },
+            { remaining = true },
+        },
+    }
+
+    local make_display = function(entry)
+        return displayer {
+            { entry.lnum, opts.lnum_highlight_group or "TelescopeResultsSpecialComment" },
+            {
+                entry.text,
+                function()
+                    if not opts.line_highlights then
+                        return {}
+                    end
+
+                    local line_hl = opts.line_highlights[entry.lnum] or {}
+                    local result = {}
+                    for col, hl in pairs(line_hl) do
+                        table.insert(result, { { col, col + 1 }, hl })
+                    end
+                    return result
+                end,
+            },
+        }
+    end
+
+    return function(entry)
+        if opts.skip_empty_lines and string.match(entry.text, "^$") then
+            return
+        end
+
+        return make_entry.set_default_entry_mt({
+            ordinal = entry.text,
+            display = make_display,
+            filename = entry.filename,
+            lnum = entry.lnum,
+            text = entry.text,
+        }, opts)
+    end
+end
+
+--- Open the current-buffer fuzzy finder with the compact result layout.
+function M.fuzzy_find()
+    local bufnr = vim.api.nvim_get_current_buf()
+    local width = math.max(2, #tostring(vim.api.nvim_buf_line_count(bufnr)))
+    local opts = { bufnr = bufnr }
+    opts.entry_maker = buffer_lines_entry_maker(opts, width)
+    require("telescope.builtin").current_buffer_fuzzy_find(opts)
+end
+
 --- Register the preview hook. Called from autocmds.lua at startup.
 function M.setup()
     local group = vim.api.nvim_create_augroup("TelescopePreviewSetup", { clear = true })
