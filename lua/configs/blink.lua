@@ -144,6 +144,21 @@ return {
             auto_show = true,
             auto_show_delay_ms = 200,
             window = { border = "none" },
+            draw = function(opts)
+                opts.default_implementation()
+                local win = opts.window
+                local buf = win and win:get_buf()
+                if not buf or not vim.api.nvim_buf_is_valid(buf) then
+                    return
+                end
+                local rainbow = require "configs.rainbow"
+                local source_ft = rainbow.source_ft_for(buf)
+                if not source_ft then
+                    return
+                end
+                local alias_ft = win.config and win.config.filetype or "blink-cmp-documentation"
+                rainbow.attach_lang(buf, source_ft, alias_ft)
+            end,
         },
         menu = {
             border = "none",

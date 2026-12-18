@@ -168,8 +168,7 @@ local function highlight_diff_code(buf)
         if not ok_iter or not iter then
             goto continue
         end
-        for id, node in iter do
-            local capture = query.captures[id]
+        local function mark_node(node, hl_group, priority)
             local sr, sc, er, ec = node:range()
             for row = sr, math.min(er, #lines - 1) do
                 local diff_row = row + 1
@@ -182,12 +181,55 @@ local function highlight_diff_code(buf)
                         pcall(vim.api.nvim_buf_set_extmark, buf, diff_code_ns, row, start_col, {
                             end_row = row,
                             end_col = end_col,
-                            hl_group = "@" .. capture .. "." .. lang,
-                            priority = 150,
+                            hl_group = hl_group,
+                            priority = priority,
                         })
                     end
                 end
             end
+        end
+
+        for id, node in iter do
+            local capture = query.captures[id]
+            mark_node(node, "@" .. capture .. "." .. lang, 150)
+        end
+
+        -- Rainbow delimiters on the same parsed code: walk its match tree so
+        -- nesting levels match the colors used in normal buffers.
+        local ok_plugin, _ = pcall(require, "rainbow-delimiters")
+        local ok_lib, rb_lib = pcall(require, "rainbow-delimiters.lib")
+        local ok_mt, rb_mt = pcall(require, "rainbow-delimiters.match-tree")
+        local ok_st, rb_stack = pcall(require, "rainbow-delimiters.stack")
+        local rb_query = ok_plugin and vim.treesitter.query.get(lang, "rainbow-delimiters") or nil
+        if ok_lib and ok_mt and ok_st and rb_query then
+            pcall(function()
+                local match_trees = rb_stack.new()
+                for _, match in rb_query:iter_matches(root, text, 0, -1) do
+                    local this = rb_mt.assemble(rb_query, match)
+                    while match_trees:size() > 0 do
+                        local other = match_trees:pop()
+                        if this < other then
+                            this(other)
+                        else
+                            match_trees:push(other)
+                            break
+                        end
+                    end
+                    match_trees:push(this)
+                end
+                local function walk(tree, level)
+                    local hl_group = rb_lib.hlgroup_at(level)
+                    for delimiter in tree.match.delimiters:items() do
+                        mark_node(delimiter, hl_group, 160)
+                    end
+                    for child in tree.children:items() do
+                        walk(child, level + 1)
+                    end
+                end
+                for _, tree in match_trees:iter() do
+                    walk(tree, 1)
+                end
+            end)
         end
         ::continue::
     end
